@@ -23,6 +23,7 @@
 
 export const SCHEMA_VERSION = 1;
 export const TICK_RATE = 30;
+export const POWERUP_TICKS = 10 * TICK_RATE;
 export const BUILD = '1.0.0';
 
 export const TERMINAL_REASONS = Object.freeze([
@@ -125,6 +126,7 @@ export function defaultRuleset(overrides = {}) {
       bloomEvery: 37,        // every Nth spawned mote is a bloom mote
       bloomValue: 8,
       spawnPerTick: 2,       // max ambient spawns per tick
+      wallDrops: false,      // old replay rulesets omit this and keep their wall drops
     },
     bots: {
       count: 4,
@@ -215,8 +217,22 @@ export function createGame({ seed, ruleset, players, modeId = 'arena', contentVe
     state.serpents.push(s);
   }
 
+  // Boss (opt-in ruleset.boss): a scripted giant that patrols the ring and
+  // can only be toppled by a coil. It never eats, so its length is fixed.
+  if (rs.boss) {
+    const b = makeSerpent(state, { id: 'boss', name: 'Warden', isBot: true }, n, n + 1);
+    b.boss = true;
+    b.mass = rs.boss.mass ?? 0;
+    b.speedPct = rs.boss.speedPct ?? 60;
+    b.invuln = 1e9;
+    state.serpents.push(b);
+  }
+
   // Initial mote field.
   while (state.motes.length < rs.motes.target) spawnMote(state, false);
+  if (rs.powerups?.length) {
+    state.powerups = rs.powerups.map(pickup => ({ ...pickup, readyTick: 0 }));
+  }
   return state;
 }
 
@@ -269,7 +285,8 @@ function makeSerpent(state, player, index, total) {
     boostOn: false,
     boostTicksUsed: 0,
     drainAccum: 0,
-    mass: 0,
+    mass: player.isBot && rs.bots.startingMass != null ? rs.bots.startingMass : rs.serpent.startingMass ?? 0,
+    ...(player.isBot && rs.bots.speedPct ? { speedPct: rs.bots.speedPct } : {}),
     invuln: rs.serpent.spawnInvuln,
     trail,
     peakTrail: trail.length,
@@ -357,9 +374,44 @@ function spawnMote(state, isBloom, at) {
     v: bloom ? rs.motes.bloomValue : rngRange(state, 'rules', rs.motes.valueMin, rs.motes.valueMax),
     bloom,
   };
+  if (!at && !bloom && rs.motes.fleeEvery > 0 && state.moteSeq % rs.motes.fleeEvery === 0) mote.flee = true;
   state.motes.push(mote);
   state.stats.spawnedMotes++;
   return mote;
+}
+
+function moveFleeingMotes(state) {
+  const speed = Math.round(state.ruleset.serpent.baseSpeed * 1.15);
+  const radius = state.ruleset.serpent.eatRadius * 3;
+  const { outer, inner } = state.arena;
+  const valid = (x, y) => {
+    const r2 = x * x + y * y;
+    return r2 <= (outer - 360) ** 2 && (!inner || r2 >= (inner + 360) ** 2) && !pointInThorn(state, x, y, 360);
+  };
+  for (const mote of state.motes) {
+    if (!mote.flee) continue;
+    let nearest = null;
+    let range2 = radius * radius;
+    for (const serpent of state.serpents) {
+      const d2 = dist2(mote.x, mote.y, serpent.x, serpent.y);
+      if (serpent.alive && d2 < range2) {
+        nearest = serpent;
+        range2 = d2;
+      }
+    }
+    if (!nearest || range2 === 0) continue;
+    const scale = speed / Math.sqrt(range2);
+    const dx = Math.round((mote.x - nearest.x) * scale);
+    const dy = Math.round((mote.y - nearest.y) * scale);
+    // Slip along a ring boundary when the straight retreat would leave the arena.
+    for (const [vx, vy] of [[dx, dy], [dy, -dx], [-dy, dx]]) {
+      const x = mote.x + vx, y = mote.y + vy;
+      if (!valid(x, y)) continue;
+      mote.x = x;
+      mote.y = y;
+      break;
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -539,6 +591,14 @@ function runQueuedCommands(state, events) {
  *  Bots — deterministic, driven only by state + rules rng stream.
  * ------------------------------------------------------------------ */
 
+/** The boss glides round the ring's midline (counter-clockwise), steering back to it. */
+function bossThink(state, s) {
+  const orbit = state.ruleset.boss.orbit ?? (state.arena.outer + state.arena.inner) / 2;
+  const off = Math.max(-0.8, Math.min(0.8, (orbit - Math.hypot(s.x, s.y)) / 1500));
+  s.bot.desired = angleToHeading(Math.atan2(s.y, s.x) + Math.PI / 2 - off);
+  s.bot.boostWish = false;
+}
+
 function botThink(state, s) {
   const rs = state.ruleset;
   const skill = rs.bots.skill;
@@ -655,6 +715,26 @@ function restoreSerpent(s, snap) {
   s.score = { ...snap.score };
 }
 
+function collectPowerups(state, events) {
+  const radius = state.ruleset.serpent.eatRadius;
+  for (const pickup of state.powerups) {
+    if (pickup.readyTick > state.tick) continue;
+    let winner = null;
+    let nearest = radius * radius;
+    for (const s of state.serpents) {
+      if (!s.alive) continue;
+      const distance = dist2(s.x, s.y, pickup.x, pickup.y);
+      if (distance >= nearest) continue;
+      winner = s;
+      nearest = distance;
+    }
+    if (!winner) continue;
+    (winner.powerups ??= {})[pickup.kind] = state.tick + POWERUP_TICKS;
+    pickup.readyTick = state.tick + 15 * TICK_RATE;
+    events.push({ type: 'powerup', kind: pickup.kind, serpent: winner.id, x: pickup.x, y: pickup.y });
+  }
+}
+
 export function step(state) {
   const events = [];
   if (state.phase !== 'active') return events;
@@ -664,7 +744,7 @@ export function step(state) {
   // Bots decide (uses same command path as humans).
   for (const s of state.serpents) {
     if (s.isBot && s.alive) {
-      botThink(state, s);
+      if (s.boss) bossThink(state, s); else botThink(state, s);
       if (s.bot.desired !== s.targetHeading) {
         applyCommand(state, { id: null, serpent: s.id, type: 'steer', heading: s.bot.desired });
       }
@@ -687,19 +767,25 @@ export function step(state) {
     }
   }
 
+  if (state.powerups) collectPowerups(state, events);
+
   // --- Movement ---
   const sp = rs.serpent;
+  const rim = state.arena.outer - sp.bodyRadius;
   for (const s of state.serpents) {
     if (!s.alive) continue;
     // Turn toward target heading at limited rate.
-    const rate = s.boostOn ? sp.boostTurnRate : sp.turnRate;
-    const d = headingDelta(s.heading, s.targetHeading);
+    const quickTurn = (s.powerups?.turn ?? 0) > state.tick;
+    const rate = (s.boostOn ? sp.boostTurnRate : sp.turnRate) * (quickTurn ? 2 : 1);
+    // Input still updates the target while the rebound carries the head away from the rim.
+    const recovering = (s.rimGuardRecoverUntil ?? 0) > state.tick;
+    const d = recovering ? 0 : headingDelta(s.heading, s.targetHeading);
     const stepD = Math.abs(d) <= rate ? d : Math.sign(d) * rate;
     s.heading = (s.heading + stepD + HEADING_MAX) % HEADING_MAX;
 
-    let speed = sp.baseSpeed;
+    let speed = s.speedPct ? Math.round((sp.baseSpeed * s.speedPct) / 100) : sp.baseSpeed;
     if (s.boostOn) {
-      speed = Math.round((sp.baseSpeed * rs.serpent.boostNum) / rs.serpent.boostDen);
+      speed = Math.round((speed * rs.serpent.boostNum) / rs.serpent.boostDen);
       s.boostTicksUsed++;
       // Drain mass; shed it behind as a small mote.
       s.drainAccum++;
@@ -724,6 +810,38 @@ export function step(state) {
     s.x = Math.round(s.x + Math.cos(a) * speed);
     s.y = Math.round(s.y + Math.sin(a) * speed);
 
+    if (state.tick < (rs.arena.rimGuardTicks ?? 0) && !s.isBot && !s.rimGuardUsed &&
+        s.x * s.x + s.y * s.y > rim * rim) {
+      const outward = Math.atan2(s.y, s.x);
+      const recoverySpace = speed * (rs.arena.rimGuardRecoverySteps ?? 0);
+      const recoveryRadius = Math.max(Math.min(rim - 1, state.arena.inner + sp.bodyRadius + 1), rim - 1 - recoverySpace);
+      s.x = Math.round(Math.cos(outward) * recoveryRadius);
+      s.y = Math.round(Math.sin(outward) * recoveryRadius);
+      s.heading = s.targetHeading = angleToHeading(outward + Math.PI);
+      s.rimGuardHits = (s.rimGuardHits ?? 0) + 1;
+      s.rimGuardUsed = s.rimGuardHits >= (rs.arena.rimGuardCharges ?? 1);
+      if (rs.arena.rimGuardSteerTicks) s.rimGuardRecoverUntil = state.tick + rs.arena.rimGuardSteerTicks + 1;
+      const recoveryDeadline = state.tick + (rs.arena.rimGuardPowerTicks ?? 0);
+      for (const kind of ['reach', 'turn']) {
+        if (s.powerups?.[kind] > state.tick) s.powerups[kind] = Math.max(s.powerups[kind], recoveryDeadline);
+      }
+      events.push({ type: 'rim-guard', serpent: s.id, x: s.x, y: s.y });
+    }
+
+    // The same guard turns a serpent back from the central island (opt-in with rimGuardCharges, so old rulesets are unchanged).
+    if (rs.arena.rimGuardCharges && state.arena.inner > 0 && state.tick < (rs.arena.rimGuardTicks ?? 0) && !s.isBot && !s.rimGuardUsed &&
+        s.x * s.x + s.y * s.y < (state.arena.inner + sp.bodyRadius) * (state.arena.inner + sp.bodyRadius)) {
+      const outward = Math.atan2(s.y, s.x);
+      const radius = Math.min(rim - 1, state.arena.inner + sp.bodyRadius + 1 + speed * (rs.arena.rimGuardRecoverySteps ?? 0));
+      s.x = Math.round(Math.cos(outward) * radius);
+      s.y = Math.round(Math.sin(outward) * radius);
+      s.heading = s.targetHeading = angleToHeading(outward);
+      s.rimGuardHits = (s.rimGuardHits ?? 0) + 1;
+      s.rimGuardUsed = s.rimGuardHits >= rs.arena.rimGuardCharges;
+      if (rs.arena.rimGuardSteerTicks) s.rimGuardRecoverUntil = state.tick + rs.arena.rimGuardSteerTicks + 1;
+      events.push({ type: 'rim-guard', serpent: s.id, x: s.x, y: s.y });
+    }
+
     // Trail: record new head position; trim to current length.
     s.trail.unshift({ x: s.x, y: s.y });
     const len = trailLength(rs, s);
@@ -736,11 +854,13 @@ export function step(state) {
     s.score.survivalTicks++;
   }
 
+  if (rs.motes.fleeEvery > 0) moveFleeingMotes(state);
   // --- Eating ---
   const eatR = sp.eatRadius + (rs.assists.widePickup ? 140 : 0);
-  const eatR2 = eatR * eatR;
   for (const s of state.serpents) {
-    if (!s.alive) continue;
+    if (!s.alive || s.boss) continue;
+    const reach = eatR * ((s.powerups?.reach ?? 0) > state.tick ? 2 : 1);
+    const eatR2 = reach * reach;
     for (let i = state.motes.length - 1; i >= 0; i--) {
       const m = state.motes[i];
       if (dist2(s.x, s.y, m.x, m.y) <= eatR2) {
@@ -748,8 +868,11 @@ export function step(state) {
         s.mass += m.v;
         s.score.motes++;
         s.score.massEaten += m.v;
+        const boostCatch = m.flee && s.boostOn;
+        if (boostCatch) s.score.boostCatches = (s.score.boostCatches || 0) + 1;
         state.stats.eatenMotes++;
-        events.push({ type: 'eat', serpent: s.id, x: m.x, y: m.y, value: m.v, bloom: m.bloom });
+        events.push({ type: 'eat', serpent: s.id, x: m.x, y: m.y, value: m.v, bloom: m.bloom,
+          ...(boostCatch ? { bonus: rs.scoring.mote } : {}) });
       }
     }
   }
@@ -761,7 +884,7 @@ export function step(state) {
     if (!s.alive || s.invuln > 0) continue;
     let cause = null, killer = null;
     const d2c = s.x * s.x + s.y * s.y;
-    if (d2c > (state.arena.outer - bodyR) * (state.arena.outer - bodyR)) cause = 'wall';
+    if (d2c > rim * rim) cause = 'wall';
     else if (state.arena.inner > 0 && d2c < (state.arena.inner + bodyR) * (state.arena.inner + bodyR)) cause = 'wall';
     else if (pointInThorn(state, s.x, s.y, bodyR)) cause = 'thorn';
     if (!cause) {
@@ -793,6 +916,9 @@ export function step(state) {
   }
   for (const d of deaths) killSerpent(state, d.s, d.cause, d.killer, events);
 
+  // --- Coil score (opt-in): a body ring around a smaller serpent eliminates it ---
+  if (rs.mechanics.coil) resolveCoils(state, events);
+
   // --- Mote field maintenance ---
   let spawned = 0;
   while (state.motes.length < rs.motes.target && spawned < rs.motes.spawnPerTick) {
@@ -803,6 +929,55 @@ export function step(state) {
   // --- Goals & terminal checks ---
   evaluateTerminal(state, events);
   return events;
+}
+
+/* Coil score. Enabled by ruleset.mechanics.coil (absent in all existing
+ * rulesets, so old replays and hashes are unchanged). A serpent coils a victim
+ * when its own trail loops back near its head and the victim's head and whole
+ * body lie inside that loop, and the victim has less mass. The victim is
+ * eliminated without leaving motes; the coiler is credited an elimination and
+ * receives the victim's mass. */
+const COIL_MIN_LOOP = 40;   // trail points a loop must span
+const COIL_CLOSE = 400;     // head-to-trail distance that closes a loop
+
+function insidePolygon(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > py) !== (b.y > py) && px < ((b.x - a.x) * (py - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function coilLoop(s) {
+  const tr = s.trail;
+  const head = tr[0];
+  for (let i = tr.length - 1; i >= COIL_MIN_LOOP; i--) {
+    if (dist2(head.x, head.y, tr[i].x, tr[i].y) < COIL_CLOSE * COIL_CLOSE) return tr.slice(0, i + 1);
+  }
+  return null;
+}
+
+function resolveCoils(state, events) {
+  const coils = [];
+  for (const s of state.serpents) {
+    if (!s.alive) continue;
+    const loop = coilLoop(s);
+    if (!loop) continue;
+    for (const v of state.serpents) {
+      if (v === s || !v.alive || s.boss || (!v.boss && (v.invuln > 0 || v.mass >= s.mass))) continue;
+      if (v.trail.every((p, i) => i % 3 && i !== v.trail.length - 1 ? true : insidePolygon(p.x, p.y, loop))) {
+        coils.push({ s, v });
+      }
+    }
+  }
+  for (const { s, v } of coils) {
+    if (!v.alive || !s.alive) continue;
+    const paid = v.boss ? 0 : v.mass;
+    killSerpent(state, v, 'coil', s.id, events);
+    s.mass += paid;
+    events.push({ type: 'coil', serpent: s.id, victim: v.id, mass: paid, boss: !!v.boss, x: v.x, y: v.y });
+  }
 }
 
 export function trailLength(rs, s) {
@@ -824,11 +999,20 @@ function killSerpent(state, s, cause, killerId, events) {
       events.push({ type: 'elimination', serpent: k.id, victim: s.id, x: s.x, y: s.y });
     }
   }
-  // Burst: part of the mass returns to the field as motes along the trail.
-  const fraction = 3; // every 3rd trail point may drop a mote
-  for (let i = 0; i < s.trail.length; i += fraction) {
-    if (state.motes.length >= rs.motes.maxField) break;
-    if ((i / fraction) % 2 === 0) {
+  // Wall crashes leave nothing under current rules. Earlier rulesets still
+  // make these drops so their replay hashes and random streams are preserved.
+  if (cause === 'coil') {
+    // The coiler is paid the victim's mass instead of the field receiving
+    // motes; a toppled boss spills its whole body as a pile of rich motes.
+    if (s.boss) {
+      for (const p of s.trail) {
+        if (state.motes.length >= rs.motes.maxField) break;
+        const m = spawnMote(state, false, { x: p.x, y: p.y });
+        if (m) m.v = 3;
+      }
+    }
+  } else if (cause !== 'wall' || rs.motes.wallDrops !== false) {
+    for (let i = 0; i < s.trail.length && state.motes.length < rs.motes.maxField; i += 6) {
       const p = s.trail[i];
       const m = spawnMote(state, false, { x: p.x, y: p.y });
       if (m) m.v = 1 + (m.id % 2);
@@ -897,7 +1081,8 @@ function evaluateTerminal(state, events) {
     }
   }
 
-  const anyGoal = state.serpents.some((s) => s.goalMet);
+  // Coil rulesets (Coil Clash, Warden Ring): a rival or the Warden crediting itself an elimination must not end the round for the player.
+  const anyGoal = state.serpents.some((s) => s.goalMet && (!rs.mechanics.coil || !s.isBot || humans.length === 0));
   const concedeDeath = state.serpents.some((s) => s.deathCause === 'conceded' && !s.isBot);
 
   let reason = null;
@@ -927,6 +1112,7 @@ export function totalScore(rs, s) {
   const w = rs.scoring;
   return (
     s.score.motes * w.mote +
+    (s.score.boostCatches || 0) * w.mote +
     s.score.massEaten * w.massUnit +
     s.score.peakTrail * w.peakLength +
     Math.floor(s.score.survivalTicks / TICK_RATE) * w.survival +
@@ -939,6 +1125,7 @@ export function scoreBreakdown(rs, s) {
   const w = rs.scoring;
   return [
     { key: 'motes', label: 'Motes gathered', amount: s.score.motes * w.mote, detail: `${s.score.motes} × ${w.mote}` },
+    ...(rs.motes.fleeEvery > 0 ? [{ key: 'boostCatches', label: 'Boost catches', amount: (s.score.boostCatches || 0) * w.mote, detail: `${s.score.boostCatches || 0} × ${w.mote}` }] : []),
     { key: 'mass', label: 'Mass consumed', amount: s.score.massEaten * w.massUnit, detail: `${s.score.massEaten} × ${w.massUnit}` },
     { key: 'peak', label: 'Peak length', amount: s.score.peakTrail * w.peakLength, detail: `${(s.score.peakTrail / 10).toFixed(1)} m × ${w.peakLength}` },
     { key: 'survival', label: 'Survival', amount: Math.floor(s.score.survivalTicks / TICK_RATE) * w.survival, detail: `${(s.score.survivalTicks / TICK_RATE).toFixed(0)} s` },
@@ -1028,6 +1215,20 @@ export function hashState(state) {
       s.trail.length ? [s.trail[0].x, s.trail[0].y, s.trail[s.trail.length - 1].x, s.trail[s.trail.length - 1].y] : 0,
     ]),
     thorns: state.arena.thorns.map((t) => [t.x, t.y, t.r]),
+    ...(state.ruleset.motes.fleeEvery > 0 ? {
+      fleeing: state.motes.filter(m => m.flee).map(m => m.id),
+      boostCatches: state.serpents.map(s => s.score.boostCatches || 0),
+    } : {}),
+    ...(state.powerups ? {
+      pickups: state.powerups,
+      effects: state.serpents.map(s => s.powerups ?? null),
+    } : {}),
+    ...(state.ruleset.arena.rimGuardTicks ? {
+      rimGuardsUsed: state.serpents.map(s => !!s.rimGuardUsed),
+    } : {}),
+    ...(state.ruleset.arena.rimGuardSteerTicks ? {
+      rimGuardRecoverUntil: state.serpents.map(s => s.rimGuardRecoverUntil ?? 0),
+    } : {}),
   };
   return hashString(stableStringify(core));
 }
@@ -1168,7 +1369,7 @@ export function maxPlausibleScore(ruleset, elapsedTicks) {
     state0SpawnBudget(rs, elapsedTicks),
     Math.ceil(elapsedTicks / 6), // physical eating rate bound
   );
-  const motePts = maxEaten * w.mote * rs.motes.bloomValue;
+  const motePts = maxEaten * w.mote * Math.max(rs.motes.bloomValue, rs.motes.fleeEvery > 0 ? 2 : 1);
   const massPts = maxEaten * rs.motes.bloomValue * w.massUnit;
   const peakPts = rs.serpent.maxTrail * w.peakLength;
   const survPts = seconds * w.survival;

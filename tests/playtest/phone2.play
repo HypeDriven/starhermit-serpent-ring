@@ -1,0 +1,160 @@
+# viewport 390x844@2
+until 600 Steer, gather light
+frames 60
+save a-title
+touch =Play
+until 300 Choose a mode
+save b-modes
+touch =Learn
+until 300 Learn — five interactive lessons
+save c-learn
+touch Lesson 1 — Steering
+until 300 Step 1
+save d-lesson
+frames 150
+save d7-lesson-fail
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Journey
+until 300 First Sprouts
+save j1-list
+touch 1. First Light
+until 300 · length
+save j1-start
+repeat 6000 until Play again
+  touch 255 250
+  frames 130
+  touch 125 290
+  frames 130
+  touch 265 200
+  frames 130
+  touch 135 190
+  frames 130
+  touch 195 335
+  frames 130
+  touch 110 250
+  frames 130
+  touch 245 310
+  frames 130
+  touch 195 160
+  frames 130
+end
+save j1-result
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Journey
+until 300 First Sprouts
+save j2-list
+touch 2. Sweet Pollen
+until 300 · length
+save j2-start
+repeat 6000 until Play again
+  touch 255 250
+  frames 130
+  touch 125 290
+  frames 130
+  touch 265 200
+  frames 130
+  touch 135 190
+  frames 130
+  touch 195 335
+  frames 130
+  touch 110 250
+  frames 130
+  touch 245 310
+  frames 130
+  touch 195 160
+  frames 130
+end
+save j2-result
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Journey
+until 300 First Sprouts
+save j3-list
+touch 3. Shed to Speed
+until 300 · length
+save j3-start
+repeat 6000 until Play again
+  touch 255 250
+  frames 130
+  touch 125 290
+  frames 130
+  touch 265 200
+  frames 130
+  touch 135 190
+  frames 130
+  touch 195 335
+  frames 130
+  touch 110 250
+  frames 130
+  touch 245 310
+  frames 130
+  touch 195 160
+  frames 130
+end
+save j3-result
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Challenge
+until 300 Ember Sprint
+save k-list
+touch =Ember Sprint
+until 300 · length
+save k-start
+repeat 6000 until Play again
+  touch 255 250
+  frames 130
+  touch 125 290
+  frames 130
+  touch 265 200
+  frames 130
+  touch 135 190
+  frames 130
+  touch 195 335
+  frames 130
+  touch 110 250
+  frames 130
+  touch 245 310
+  frames 130
+  touch 195 160
+  frames 130
+end
+save k-result
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Practice
+until 300 Practice — choose a difficulty
+save p-list
+touch Four rivals, a few thorns
+until 300 · length
+save p-start
+repeat 6000 until Play again
+  touch 255 250
+  frames 130
+  touch 125 290
+  frames 130
+  touch 265 200
+  frames 130
+  touch 135 190
+  frames 130
+  touch 195 335
+  frames 130
+  touch 110 250
+  frames 130
+  touch 245 310
+  frames 130
+  touch 195 160
+  frames 130
+end
+save p-result

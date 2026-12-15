@@ -1,0 +1,18 @@
+# viewport 390x844@1
+# launch --param friend=1.ch-runaway-motes.100
+ready
+until 240 =Play friend challenge
+expect Friend target: 100
+touch =Play friend challenge
+hold Space
+until 75 Boost catch +10
+expect Friend target: 100
+release Space
+save friend-score-playing
+until 600 =Play again
+expect =Goal complete!
+expect Total
+expect Friend target: 100 · ✓
+touch =Copy score challenge
+until 90 Score challenge link copied.
+save friend-score-results

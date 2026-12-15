@@ -59,3 +59,26 @@ export function recordResult(doc, item, res) {
   doc.records[id] = rec;
   return rec;
 }
+
+/** Clears (a won round) in the document: Journey stages (j01…) and Challenges (ch-…). */
+export function clears(doc) {
+  const out = { journey: 0, challenge: 0 };
+  for (const [id, r] of Object.entries((validDoc(doc) && doc.records) || {})) {
+    if (!r || !(r.wins > 0)) continue;
+    if (/^j\d+$/.test(id)) out.journey++;
+    else if (/^ch-/.test(id)) out.challenge++;
+  }
+  return out;
+}
+
+/** Whether a tactic style is earned: Hunter by a Journey clear, Baiter by a Challenge clear, Builder by three Journey clears. */
+export function styleUnlocked(doc, style) {
+  const c = clears(doc);
+  switch (style) {
+    case 'standard': return true;
+    case 'hunter': return c.journey >= 1;
+    case 'baiter': return c.challenge >= 1;
+    case 'builder': return c.journey >= 3;
+    default: return false;
+  }
+}

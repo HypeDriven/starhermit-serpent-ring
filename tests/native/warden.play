@@ -1,0 +1,12 @@
+# viewport 844x390@1
+ready
+until 420 Steer, gather light
+click =Challenge
+until 240 Warden Ring
+click =Warden Ring
+until 60 Loop your body around the Warden to topple it.
+expect Goal 0 / 1
+hold Space
+frames 12
+release Space
+save warden-playing

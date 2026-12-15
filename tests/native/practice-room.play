@@ -1,0 +1,15 @@
+# viewport 844x390@1
+ready
+until 420 Steer, gather light
+click =Play
+until 120 =Practice
+click =Practice
+until 60 Room — how crowded the ring is
+expect Locked: Hunter — Clear 1 Journey stage.
+expect Locked: Builder — Clear 3 Journey stages.
+click =○ Crowded room · 9 rivals
+until 20 ● Crowded room · 9 rivals
+save practice-rooms
+click =Standard — Four rivals, a few thorns — the classic ring.
+until 80 Room: Crowded room · Style: Standard
+save practice-crowded

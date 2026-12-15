@@ -1,0 +1,28 @@
+# viewport 390x844@1
+ready
+until 420 Steer, gather light
+touch =Challenge
+until 240 Powerup Grove
+touch Powerup Grove
+until 80 Point or drag on the ring to steer.
+expect Rim guard: 15s
+until 80 Wide reach:
+expect Wide reach: 10s
+expect Wide reach collected.
+save powerup-wide-reach
+until 90 Quick turn:
+expect Quick turn: 10s
+expect Quick turn collected.
+save powerup-quick-turn
+touch =Pause game
+until 90 =Resume
+touch =Resume
+until 90 Quick turn:
+until 450 Rim guard saved you.
+expect Heading
+expect Wide reach: 6s
+expect Quick turn: 6s
+save powerup-rim-guard
+frames 75
+expect Heading
+save powerup-recovery-heading

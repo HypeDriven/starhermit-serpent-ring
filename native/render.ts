@@ -18,7 +18,7 @@
 // graded.
 import * as draw from "starhermit:draw";
 import { OffscreenCanvas, type OffscreenCanvasRenderingContext2D } from "starhermit:canvas";
-import { Looks, type GameEvent, type Look, type State, type Serpent, type Theme } from "./game.ts";
+import { Looks, Rules, type GameEvent, type Look, type State, type Serpent, type Theme } from "./game.ts";
 
 export interface Rect { x: number; y: number; width: number; height: number }
 type RGBA = [number, number, number, number];
@@ -33,6 +33,9 @@ const FALLBACK: Theme = {
 const css = (hex: number): string => "#" + (hex & 0xffffff).toString(16).padStart(6, "0");
 const rgba = (hex: number, a: number): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
 const C = (hex: number, a = 1): RGBA => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, a];
+/** The pale serpent is the first human; a Duel's second player and every rival keep their own hue, the Warden is gold. */
+const isMine = (s: Serpent): boolean => !s.isBot && s.id !== "p2";
+const hueOf = (s: Serpent): number => (s.boss ? 48 : s.hue);
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   s /= 100; l /= 100;
   const k = (n: number): number => (n + h / 30) % 12;
@@ -349,12 +352,15 @@ export function fxEvents(events: GameEvent[], state: State, theme: Theme | null)
   for (const e of events) {
     if (e.type === "eat") {
       const col = C(e.bloom ? T.moteBloom : T.mote, 0.9);
-      spawn(e.x, e.y, (e.bloom ? 14 : 6) * (rich ? 1 : 0.5), col, e.bloom ? 2600 : 1600, 0.5, e.bloom ? 2.4 : 1.8);
+      const mine = state.serpents.some((q) => q.id === e.serpent && isMine(q));
+      spawn(e.x, e.y, (e.bloom ? 14 : 6) * (rich ? 1 : 0.5) * (mine ? 2 : 1), mine ? [1, 1, 1, 0.95] : col, (e.bloom ? 2600 : 1600) * (mine ? 1.5 : 1), mine ? 0.7 : 0.5, (e.bloom ? 2.4 : 1.8) * (mine ? 1.4 : 1));
     } else if (e.type === "death") {
       const s = state.serpents.find((q) => q.id === e.serpent);
-      const col: RGBA = !s || !s.isBot ? [232 / 255, 244 / 255, 1, 0.9] : hsl(s.hue, 80, 68, 0.9);
+      const col: RGBA = !s || isMine(s) ? [232 / 255, 244 / 255, 1, 0.9] : hsl(hueOf(s), 80, 68, 0.9);
       spawn(e.x, e.y, rich ? 40 : 18, col, 4200, 1.1, 2.6);
       if (s) for (let i = 0; i < s.trail.length; i += rich ? 4 : 9) spawn(s.trail[i]!.x, s.trail[i]!.y, 1, col, 900, 0.9, 1.8);
+    } else if (e.type === "coil") {
+      spawn(e.x, e.y, (rich ? 60 : 26) * (e.boss ? 2 : 1), [1, 220 / 255, 120 / 255, 0.95], e.boss ? 6200 : 4800, 1.2, 3);
     } else if (e.type === "boost-start") {
       spawn(e.x, e.y, rich ? 10 : 5, [1, 240 / 255, 200 / 255, 0.8], 2200, 0.45, 2);
     }
@@ -367,7 +373,7 @@ function stepParticles(dt: number, state: State): void {
     if (!s.alive || !s.boostOn || s.trail.length < 4) continue;
     if (Math.random() < dt * (G.particles === "high" ? 40 : 18)) {
       const p = s.trail[Math.min(s.trail.length - 1, 3)]!;
-      spawn(p.x, p.y, 1, s.isBot ? hsl(s.hue, 80, 72, 0.8) : [240 / 255, 248 / 255, 1, 0.8], 500, 0.6, 1.6);
+      spawn(p.x, p.y, 1, !isMine(s) ? hsl(hueOf(s), 80, 72, 0.8) : [240 / 255, 248 / 255, 1, 0.8], 500, 0.6, 1.6);
     }
   }
   let j = 0;
@@ -420,7 +426,8 @@ function strokeBody(P: P2[], widthAt: (f: number) => number, color: RGBA, chunks
 
 // ------------------------------------------------------------------ the frame
 /** Window rect of the playfield, the window scale, the theme, the time (s), the frame's seconds. */
-export function drawField(slot: string, rect: Rect, frameScale: number, state: State, theme: Theme | null, time: number, dt: number, hero = false): void {
+export function drawField(slot: string, rect: Rect, frameScale: number, state: State, theme: Theme | null, time: number, dt: number,
+    { hero = false, headingCue = false }: { hero?: boolean; headingCue?: boolean } = {}): void {
   const T: Theme = { ...FALLBACK, ...(theme ?? {}) };
   const ratio = G.effects ? Math.min(frameScale, G.dprCap) : Math.min(frameScale, 1);
   K = frameScale / ratio;
@@ -428,11 +435,24 @@ export function drawField(slot: string, rect: Rect, frameScale: number, state: S
   CLIP = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   const w = Math.max(1, Math.round(rect.width / K)), h = Math.max(1, Math.round(rect.height / K));
   K = rect.width / w;
-  if (G.effects) renderFx(slot, w, h, state, T, time, dt, hero);
-  else renderPlain(w, h, state, T, hero);
+  if (G.effects) renderFx(slot, w, h, state, T, time, dt, hero, headingCue);
+  else renderPlain(w, h, state, T, hero, headingCue);
 }
 
-function renderPlain(w: number, h: number, state: State, T: Theme, hero: boolean): void {
+function drawHeadingCue(x: number, y: number, heading: number, scale: number): void {
+  const angle = -heading * 2 * Math.PI / Rules.HEADING_MAX;
+  const dx = Math.cos(angle) * scale, dy = Math.sin(angle) * scale;
+  const ox = x + dx * 15, oy = y + dy * 15;
+  const tx = ox + dx * 12, ty = oy + dy * 12;
+  const headX = tx - dx * 5, headY = ty - dy * 5;
+  for (const [color, width] of [[C(0x102735), 5], [C(0xffffff), 2]] as const) {
+    line(ox, oy, tx, ty, color, width * scale);
+    line(tx, ty, headX + dy * 4, headY - dx * 4, color, width * scale);
+    line(tx, ty, headX - dy * 4, headY + dx * 4, color, width * scale);
+  }
+}
+
+function renderPlain(w: number, h: number, state: State, T: Theme, hero: boolean, headingCue: boolean): void {
   draw.rect(OX, OY, w * K, h * K, C(T.sky));
   const cx = w / 2, cy = h / 2;
   const scale = (Math.min(w, h) * 0.46) / state.arena.outer;
@@ -441,20 +461,25 @@ function renderPlain(w: number, h: number, state: State, T: Theme, hero: boolean
   if (state.arena.inner > 0) circle(cx, cy, state.arena.inner * scale, C(T.island));
   for (const t of state.arena.thorns) circle(cx + t.x * scale, cy - t.y * scale, Math.max(3, t.r * scale), C(0x7a1f1f));
   const mote = C(T.mote), bloom = C(T.moteBloom);
-  for (const m of state.motes) circle(cx + m.x * scale, cy - m.y * scale, m.bloom ? 5 : 3, m.bloom ? bloom : mote);
+  for (const m of state.motes) {
+    const x = cx + m.x * scale, y = cy - m.y * scale;
+    circle(x, y, m.bloom ? 5 : 3, m.bloom ? bloom : mote);
+    if (m.flee) ring(x, y, 7, mote, 1.4);
+  }
   // Ownership must stay legible: the player's serpent is the pale one with a
   // white head and every rival keeps its own hue from the rules state.
   for (const s of state.serpents) {
     if (!s.alive && !s.boostOn) continue;
-    const mine = !s.isBot;
-    const trail: RGBA = mine ? C(0xe8f4ff) : hsl(s.hue, 70, 62);
-    const head: RGBA = mine ? [1, 1, 1, 1] : hsl(s.hue, 80, 72);
+    const mine = isMine(s);
+    const trail: RGBA = mine ? C(0xe8f4ff) : hsl(hueOf(s), 70, 62);
+    const head: RGBA = mine ? [1, 1, 1, 1] : hsl(hueOf(s), 80, 72);
     const tr = s.trail;
     const dot = s.boostOn ? 4 : 3;
     for (let i = tr.length - 1; i >= 0; i -= Math.max(1, Math.floor(tr.length / 60))) circle(cx + tr[i]!.x * scale, cy - tr[i]!.y * scale, dot, trail);
     const hx = cx + s.x * scale, hy = cy - s.y * scale;
     if (mine) ring(hx, hy, s.boostOn ? 10 : 9, [232 / 255, 244 / 255, 1, 0.55], 2);
     circle(hx, hy, s.boostOn ? 6 : 5, head);
+    if (mine && headingCue) drawHeadingCue(hx, hy, s.heading, 1);
   }
   if (hero) heroMask(w, h);
 }
@@ -489,7 +514,7 @@ function heroMask(w: number, h: number): void {
 /** The page background (--sr-bg) the title vignette fades into. */
 export const PAGE_BG = "#0b1220";
 
-function renderFx(slot: string, w: number, h: number, state: State, T: Theme, time: number, dt: number, hero: boolean): void {
+function renderFx(slot: string, w: number, h: number, state: State, T: Theme, time: number, dt: number, hero: boolean, headingCue: boolean): void {
   const t = animated() ? time : 0;
   const cx = w / 2, cy = h / 2;
   const scale = (Math.min(w, h) * 0.46) / state.arena.outer;
@@ -520,6 +545,18 @@ function renderFx(slot: string, w: number, h: number, state: State, T: Theme, ti
     if (glow) ring(cx, cy, R, C(T.rimGlow, 0.05 + 0.04 * Math.sin(t * 1.3)), 6 * u, "add");
   }
 
+  // Danger glow: the rim and the island flush red as the player's head nears them (they end the run).
+  if (!hero) {
+    const me = state.serpents.find((q) => isMine(q) && q.alive);
+    if (me) {
+      const d = Math.hypot(me.x, me.y), reach = 4200;
+      const rimGap = state.arena.outer - d, isleGap = state.arena.inner > 0 ? d - state.arena.inner : Infinity;
+      const pulse = animated() ? 0.75 + 0.25 * Math.sin(t * 8) : 1;
+      if (rimGap < reach) ring(cx, cy, state.arena.outer * scale, [1, 0.22, 0.2, Math.min(0.85, (1 - rimGap / reach) * 0.9) * pulse], (3 + 5 * (1 - rimGap / reach)) * u);
+      if (isleGap < reach) ring(cx, cy, state.arena.inner * scale, [1, 0.22, 0.2, Math.min(0.85, (1 - isleGap / reach) * 0.9) * pulse], (3 + 5 * (1 - isleGap / reach)) * u);
+    }
+  }
+
   // Motes: core plus additive halo; bloom motes pulse gently.
   if (glow) {
     const rings = G.budget.haloRings;
@@ -538,15 +575,35 @@ function renderFx(slot: string, w: number, h: number, state: State, T: Theme, ti
   }
   const mu = detailed ? Math.max(1, u) : 1;
   const moteC = C(T.mote), bloomC = C(T.moteBloom);
-  for (const m of state.motes) if (!m.bloom) circle(X(m.x), Y(m.y), 3 * mu, moteC);
-  for (const m of state.motes) if (m.bloom) circle(X(m.x), Y(m.y), 5 * mu, bloomC);
+  for (const m of state.motes) {
+    const x = X(m.x), y = Y(m.y);
+    circle(x, y, (m.bloom ? 5 : 3) * mu, m.bloom ? bloomC : moteC);
+    if (m.flee) ring(x, y, 7 * mu, moteC, 1.4 * mu);
+  }
+  for (const pickup of state.powerups ?? []) {
+    if (pickup.readyTick > state.tick) continue;
+    const x = X(pickup.x), y = Y(pickup.y);
+    const reach = pickup.kind === "reach";
+    const color = C(reach ? 0x76dfff : 0xffc061);
+    const r = 10 * mu;
+    circle(x, y, r, C(0x102735));
+    ring(x, y, r, color, 1.5 * mu);
+    const d = r * 0.45;
+    if (reach) {
+      line(x - d, y, x + d, y, color, 2 * mu);
+      line(x, y - d, x, y + d, color, 2 * mu);
+    } else {
+      line(x - d, y + d / 2, x, y - d / 2, color, 2 * mu);
+      line(x, y - d / 2, x + d, y + d / 2, color, 2 * mu);
+    }
+  }
 
   // Serpents.
   const bodyR = state.ruleset?.serpent?.bodyRadius || 200;
   const views = state.serpents.filter((s) => s.alive || s.boostOn).map((s) => {
     const pts = sampleTrail(s, detailed ? G.budget.samples : 60, X, Y);
-    const bw = Math.max(5, 2 * bodyR * scale) * (s.boostOn ? 1.1 : 1);
-    return { s, pts, bw, mine: !s.isBot };
+    const bw = Math.max(5, 2 * bodyR * scale) * (s.boostOn ? 1.1 : 1) * (s.boss ? 1.6 : 1);
+    return { s, pts, bw, mine: isMine(s) };
   });
 
   if (G.shadows === "on") {
@@ -561,7 +618,7 @@ function renderFx(slot: string, w: number, h: number, state: State, T: Theme, ti
 
   if (glow) {
     for (const v of views) {
-      const base: RGBA = v.mine ? [200 / 255, 230 / 255, 1, 1] : hsl(v.s.hue, 85, 60);
+      const base: RGBA = v.mine ? [200 / 255, 230 / 255, 1, 1] : hsl(hueOf(v.s), 85, 60);
       const k = (v.s.boostOn ? 1.6 : 1) * (G.glow === "high" ? 1.35 : 1);
       strokeBody(v.pts, (f) => v.bw * (2.6 - 1.2 * f) * k, withA(base, 0.07 * k), Math.ceil(G.budget.chunks / 2), "add");
       if (G.glow === "high") strokeBody(v.pts, (f) => v.bw * (1.6 - 0.6 * f), withA(base, 0.1), Math.ceil(G.budget.chunks / 2), "add");
@@ -573,14 +630,14 @@ function renderFx(slot: string, w: number, h: number, state: State, T: Theme, ti
     const { s, pts, bw, mine } = v;
     const hx = X(s.x), hy = Y(s.y);
     if (detailed) {
-      const base: RGBA = mine ? C(0xe8f4ff) : hsl(s.hue, 70, 62);
-      const edge: RGBA = mine ? C(0x8aa3bd) : hsl(s.hue, 60, 30);
-      const hi: RGBA = mine ? [1, 1, 1, 0.9] : hsl(s.hue, 90, 84, 0.85);
+      const base: RGBA = mine ? C(0xe8f4ff) : hsl(hueOf(s), 70, 62);
+      const edge: RGBA = mine ? C(0x8aa3bd) : hsl(hueOf(s), 60, 30);
+      const hi: RGBA = mine ? [1, 1, 1, 0.9] : hsl(hueOf(s), 90, 84, 0.85);
       strokeBody(pts, (f) => bw * (1 - 0.55 * f) + 2 * u, edge, G.budget.chunks);
       strokeBody(pts, (f) => bw * (1 - 0.55 * f), base, G.budget.chunks);
       strokeBody(pts, (f) => bw * (1 - 0.55 * f) * 0.32, hi, G.budget.chunks);
       // Dorsal scale marks every few samples.
-      const mark: RGBA = mine ? [120 / 255, 150 / 255, 190 / 255, 0.55] : hsl(s.hue, 55, 38, 0.6);
+      const mark: RGBA = mine ? [120 / 255, 150 / 255, 190 / 255, 0.55] : hsl(hueOf(s), 55, 38, 0.6);
       for (let i = 3; i < pts.length - 1; i += 4) {
         const f = i / (pts.length - 1);
         circle(pts[i]![0], pts[i]![1], Math.max(1, bw * (1 - 0.55 * f) * 0.16), mark);
@@ -590,9 +647,10 @@ function renderFx(slot: string, w: number, h: number, state: State, T: Theme, ti
       const ang = Math.atan2(hy - nx[1]!, hx - nx[0]!);
       const hr = bw * 0.72;
       if (mine) ring(hx, hy, Math.max(9, hr + 5 * u), [232 / 255, 244 / 255, 1, 0.6], 2 * u);
+      if (s.boss) ring(hx, hy, hr + 7 * u, C(0xffd26a), 3 * u);
       const cos = Math.cos(ang), sin = Math.sin(ang);
       const ex = hx + cos * hr * 0.15, ey = hy + sin * hr * 0.15;
-      draw.ellipse(wx(ex), wy(ey), hr * 1.2 * K, hr * K, mine ? [1, 1, 1, 1] : hsl(s.hue, 80, 72), { rotation: ang, clip: CLIP });
+      draw.ellipse(wx(ex), wy(ey), hr * 1.2 * K, hr * K, mine ? [1, 1, 1, 1] : hsl(hueOf(s), 80, 72), { rotation: ang, clip: CLIP });
       draw.strokeEllipse(wx(ex), wy(ey), hr * 1.2 * K, hr * K, edge, 1.2 * u * K, { rotation: ang, clip: CLIP });
       const eye: RGBA = mine ? C(0x1b2a3a) : C(0x0b0f18);
       for (const sy of [-1, 1]) {
@@ -600,12 +658,20 @@ function renderFx(slot: string, w: number, h: number, state: State, T: Theme, ti
         circle(hx + cos * lx - sin * ly, hy + sin * lx + cos * ly, Math.max(1.1, hr * 0.2), eye);
       }
     } else {
-      const trail: RGBA = mine ? C(0xe8f4ff) : hsl(s.hue, 70, 62);
-      const head: RGBA = mine ? [1, 1, 1, 1] : hsl(s.hue, 80, 72);
+      const trail: RGBA = mine ? C(0xe8f4ff) : hsl(hueOf(s), 70, 62);
+      const head: RGBA = mine ? [1, 1, 1, 1] : hsl(hueOf(s), 80, 72);
       for (let i = pts.length - 1; i >= 0; i--) circle(pts[i]![0], pts[i]![1], s.boostOn ? 4 : 3, trail);
       if (mine) ring(hx, hy, s.boostOn ? 10 : 9, [232 / 255, 244 / 255, 1, 0.55], 2);
+      if (s.boss) ring(hx, hy, 12, C(0xffd26a), 2.5);
       circle(hx, hy, s.boostOn ? 6 : 5, head);
     }
+    const cueScale = Math.max(1, u);
+    const reachLeft = (s.powerups?.reach ?? 0) - state.tick;
+    const turnLeft = (s.powerups?.turn ?? 0) - state.tick;
+    const pickupFlash = Rules.POWERUP_TICKS - 0.6 * Rules.TICK_RATE;
+    if (reachLeft > pickupFlash) ring(hx, hy, bw + 8 * cueScale, C(0x76dfff), 2 * cueScale);
+    if (turnLeft > pickupFlash) ring(hx, hy, bw + 12 * cueScale, C(0xffc061), 2 * cueScale);
+    if (mine && headingCue) drawHeadingCue(hx, hy, s.heading, cueScale);
   }
 
   // Particles (additive). The title hero has none; it fades into the page instead.
@@ -647,5 +713,5 @@ export function drawHero(rect: Rect, frameScale: number, theme: Theme, time: num
       heroSerpent("hero", false, 0, t, 0, 7000, 90),
     ],
   } as unknown as State;
-  drawField("hero", rect, frameScale, state, theme, time, 0, true);
+  drawField("hero", rect, frameScale, state, theme, time, 0, { hero: true });
 }

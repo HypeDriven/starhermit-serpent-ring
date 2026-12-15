@@ -139,7 +139,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'touch =Challenge',
     'until 300 Ember Sprint',
     'frames 5',
-    'touch Ember Sprint —',
+    'touch =Ember Sprint',
     ...roundScript(ch, '· length'),
     'expect Goal complete!',
     'frames 5',

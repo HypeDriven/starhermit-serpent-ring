@@ -1,0 +1,22 @@
+# viewport 844x390@1
+ready
+until 420 Steer, gather light
+click =Play
+until 120 =Duel
+click =Duel
+until 60 Player 1: A / D and W
+expect Player 2: J / L and I
+expect Player 1: A / D and W
+hold KeyA
+hold KeyJ
+frames 20
+save duel-playing
+release KeyA
+release KeyJ
+key Escape 1
+until 180 =Resume
+click =Resume
+until 1200 =Play again
+expect Player 1 ·
+expect Player 2 ·
+save duel-results

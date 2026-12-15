@@ -1,0 +1,95 @@
+# viewport 1440x900@1
+ready
+until 600 Steer, gather light
+save a-title
+click =Play
+until 120 =Practice
+click =Practice
+until 60 Room — how crowded the ring is
+click =○ Quiet room · 2 rivals
+until 20 ● Quiet room · 2 rivals
+save p-room
+click Fierce —
+until 120 · length
+save p-start
+repeat 2400 until Play again
+hold KeyD
+frames 12
+release KeyD
+hold KeyA
+frames 12
+release KeyA
+frames 12
+end
+save p-end
+click =Leave to title
+until 300 Steer, gather light
+click =Challenge
+until 240 Ember Sprint
+click =Ember Sprint
+until 120 · length
+save e-start
+hold KeyD
+frames 60
+save e-1
+release KeyD
+hold KeyA
+frames 40
+release KeyA
+repeat 1500 until Play again
+hold KeyD
+frames 12
+release KeyD
+frames 10
+hold KeyA
+frames 12
+release KeyA
+frames 12
+end
+save e-end
+click =Leave to title
+until 300 Steer, gather light
+click =Challenge
+until 240 Warden Ring
+click =Warden Ring
+until 120 · length
+save w-start
+hold KeyD
+frames 60
+save w-1
+release KeyD
+hold KeyA
+frames 40
+release KeyA
+repeat 1500 until Play again
+hold KeyD
+frames 12
+release KeyD
+frames 10
+hold KeyA
+frames 12
+release KeyA
+frames 12
+end
+save w-end
+click =Leave to title
+until 300 Steer, gather light
+click =Play
+until 120 =Duel
+until 120 =Duel
+click =Duel
+until 60 Player 1: A / D and W
+save u-brief
+hold KeyA
+hold KeyJ
+frames 120
+save u-1
+release KeyA
+release KeyJ
+repeat 2400 until Play again
+key KeyA 6
+frames 20
+key KeyL 6
+frames 20
+end
+save u-end

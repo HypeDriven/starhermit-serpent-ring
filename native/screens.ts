@@ -20,8 +20,8 @@ import { N, S, T } from "./i18n.ts";
 import * as platform from "./platform.ts";
 import * as render from "./render.ts";
 import {
-  app, BREAKDOWN, closeHelp, END_REASONS, field, frameDt, fresh, hudLines, invite, itemBrief, itemName, later, lbLine, open,
-  pause, resultsHeadline, resume, retry, showDaily, showHelp, showTitle, signIn, startDaily, startLevel, startPractice, themeOf,
+  app, BREAKDOWN, boostZone, closeHelp, currentMonthly, END_REASONS, endLines, PLAYER_NAMES, field, frameDt, fresh, hudLines, invite, itemBrief, itemName, later, lbLine, nextStage, open, playNext,
+  pause, resultsHeadline, resume, retry, setRoom, setStyle, shareScore, showDaily, showHelp, showTitle, signIn, startDaily, startDuel, startLevel, startPractice, themeOf,
 } from "./main.ts";
 import { token } from "./style.ts";
 
@@ -154,6 +154,11 @@ function title(L: Layout, w: number): void {
   }
   centred("Serpent Ring", w, "hero-name", "title-h");
   centred(T("Steer, gather light, and outlast the ring."), w, "tagline", "tagline");
+  const friend = app.friendChallenge;
+  if (friend?.friendScore !== undefined) {
+    centred(`${itemName(friend)} · ${T("Friend target: {score}", { score: friend.friendScore })}`, w, "text", "friend-target");
+    button({ id: "btn-friend-challenge", text: T("Play friend challenge"), style: "btn-primary", act: () => startLevel(friend) });
+  }
   const items: Btn[] = [
     { id: "btn-play", text: T("Play"), style: "btn-primary", act: () => open("modes") },
     { id: "btn-daily", text: T("Daily Challenge"), act: showDaily },
@@ -183,6 +188,7 @@ function modes(w: number): void {
     [N("Learn"), N("Five interactive lessons, one mechanic at a time."), () => open("learn"), "mode-learn"],
     [N("Daily Challenge"), N("One shared ring for everyone, today only."), showDaily, "mode-daily"],
     [N("Challenge"), N("Constrained goals: clocks, limits, thorns."), () => open("challenge"), "mode-challenge"],
+    [N("Duel"), N("Two players, one ring, one device."), startDuel, "mode-duel"],
   ];
   const gap = 9.6;
   const cols = Math.max(1, Math.floor((w + gap) / (200 + gap)));
@@ -208,6 +214,22 @@ function modes(w: number): void {
 
 function practice(w: number): void {
   para(T("Practice — choose a difficulty"), w, "h2", "practice-h");
+  para(T("Room — how crowded the ring is"), w, "h3", "room-h");
+  flow("rooms", Content.PRACTICE_ROOMS.map((rm) => ({
+    id: `room-${rm.id}`, style: "btn" as const,
+    text: `${app.practiceRoom === rm.id ? "●" : "○"} ${T(rm.name)} · ${rm.rivals ? T("{n} rivals", { n: rm.rivals }) : T("usual rivals")}`,
+    act: () => setRoom(rm.id),
+  })), w);
+  para(T("Style — earned by clearing rounds"), w, "h3", "style-h");
+  for (const t of Content.TACTICS) {
+    const open_ = platform.styleUnlocked(t.id);
+    button({
+      id: `style-${t.id}`, style: "btn-block", width: w,
+      text: open_ ? `${app.practiceStyle === t.id ? "●" : "○"} ${T(t.name)} — ${T(t.brief)}` : T("Locked: {name} — {need}", { name: T(t.name), need: T(t.need ?? "") }),
+      act: () => setStyle(t.id),
+    });
+  }
+  para(T("Difficulty"), w, "h3", "difficulty-h");
   Content.PRACTICE_DIFFICULTIES.forEach((d, i) => {
     button({ id: `diff-${i}`, text: `${T(d.name)} — ${T(d.brief)}`, style: "btn-block", width: w, act: () => startPractice(i) });
   });
@@ -240,9 +262,24 @@ function list(w: number, kind: "learn" | "challenge"): void {
   const items = kind === "learn" ? Content.LESSONS : Content.CHALLENGES;
   para(kind === "learn" ? T("Learn — five interactive lessons") : T("Challenge — constrained goals"), w, "h2", `${kind}-h`);
   para(kind === "learn" ? T("{n} short lessons.", { n: items.length }) : T("{n} constrained rings.", { n: items.length }), w, "text", `${kind}-summary`);
+  if (kind === "challenge") {
+    const monthly = currentMonthly();
+    ui.column("monthly-card", () => {
+      button({ id: "btn-monthly", text: T("Monthly Challenge"), style: "btn-block", width: w, act: () => startLevel(currentMonthly()) });
+      para(`${monthly.dayKey} · ${itemBrief(monthly)}`, w, "text", "monthly-rules");
+    }, { width: w, spacing: 3 });
+  }
   const prefix = kind === "learn" ? "lesson" : "chal";
   items.forEach((item, i) => {
-    button({ id: `${prefix}-${i}`, text: `${itemName(item)} — ${itemBrief(item)}`, style: "btn-block", width: w, act: () => startLevel(item) });
+    const name = itemName(item), brief = itemBrief(item);
+    if (kind === "learn") {
+      button({ id: `${prefix}-${i}`, text: `${name} — ${brief}`, style: "btn-block", width: w, act: () => startLevel(item) });
+    } else {
+      ui.column(`${prefix}-card-${i}`, () => {
+        button({ id: `${prefix}-${i}`, text: name, style: "btn-block", width: w, act: () => startLevel(item) });
+        para(brief, w, "text", `${prefix}-description-${i}`);
+      }, { width: w, spacing: 3 });
+    }
   });
   button({ id: "btn-back", text: T("← Back to title"), act: showTitle });
 }
@@ -270,6 +307,11 @@ function help(w: number): void {
     T("Gather light motes to grow and score. The pale rim, the dark island and the red thorns all end your glide — unless the ruleset says otherwise."),
     T("Each mode states its goal: reach a length, beat a score, survive the clock or outlast your rivals."),
     T("In Practice, press {undo} (or Ctrl+Z) to rewind a bad moment. Undo is not available in ranked modes.", { undo: keysOf("undo") }),
+    T("Coil: loop your body around a smaller rival, with all of it inside the loop, to eliminate it and take its mass. A toppled Warden spills its motes."),
+    T("In a Duel, Player 1 steers with {left} / {right} and boosts with {boost}; Player 2 with {left2} / {right2} and {boost2}. With touch, each player holds a finger on their half of the ring.", {
+      left: keysOf("steer_left"), right: keysOf("steer_right"), boost: keysOf("boost"),
+      left2: keysOf("p2_left"), right2: keysOf("p2_right"), boost2: keysOf("p2_boost"),
+    }),
   ];
   texts.forEach((t, i) => para(t, w, "text", `help-${i}`));
   button({ id: "btn-help-close", text: T("Close help"), act: closeHelp });
@@ -293,6 +335,18 @@ function results(L: Layout, w: number): void {
   para(resultsHeadline(), w, "h2", "res-headline");
   const tableW = Math.min(320, w);
   const table = (): void => {
+    if (v.duel) {
+      ui.column("score", () => {
+        for (const row of v.duel!.rows) {
+          ui.row(`score-${row.id}`, () => {
+            ui.style(__l10nStyle("score-k")).label(`${T(PLAYER_NAMES[row.id] ?? row.name)} · ${row.alive ? T("standing") : T("down")}`);
+            ui.spacer();
+            ui.style(__l10nStyle("score-v")).id(`score-${row.id}-v`).label(String(row.total));
+          }, { width: tableW, spacing: 16 });
+        }
+      }, { width: tableW, spacing: 2 });
+      return;
+    }
     ui.column("score", () => {
       for (const row of res.breakdown) {
         const label = BREAKDOWN[row.key] ? T(BREAKDOWN[row.key]!) : row.label;
@@ -306,15 +360,22 @@ function results(L: Layout, w: number): void {
     }, { width: tableW, spacing: 2 });
   };
   const notes = (nw: number): void => {
-    para(T("Total {total} · peak length {len} m · ticks {ticks}", { total: res.total, len: Session.meters(res.peakTrail), ticks: res.elapsedTicks }), nw, "text", "res-total");
+    if (!v.duel) para(T("Total {total} · peak length {len} m · ticks {ticks}", { total: res.total, len: Session.meters(res.peakTrail), ticks: res.elapsedTicks }), nw, "text", "res-total");
+    if (r.item.friendScore !== undefined) {
+      const goal = T("Friend target: {score}", { score: r.item.friendScore });
+      para(`${goal} · ${res.total >= r.item.friendScore ? "✓" : "✗"}`, nw, "text", "res-friend-target");
+    }
     const note = lessonDone ? T("Ended: every step of {name} complete", { name: itemName(r.item) })
       : reason ? T("Ended: {reason}", { reason: END_REASONS[reason] ? T(END_REASONS[reason]!) : String(reason).replace(/-/g, " ") }) : "";
     para(note, nw, "text", "res-note");
-    if (rec) para(T("Best {best} · goal met {wins}/{plays} · peak {len} m", { best: rec.best, wins: rec.wins, plays: rec.plays, len: Session.meters(rec.bestPeak) }), nw, "text", "res-best");
+    endLines().forEach((line, i) => para(line, nw, "text", `res-end-${i}`));
+    if (rec && !v.duel) para(T("Best {best} · goal met {wins}/{plays} · peak {len} m", { best: rec.best, wins: rec.wins, plays: rec.plays, len: Session.meters(rec.bestPeak) }), nw, "text", "res-best");
     const lb = lbLine();
     if (lb) para(lb, nw, "text", "res-lb");
     flow("res-btns", [
-      { id: "btn-retry", text: T("Play again"), style: "btn-primary", act: retry },
+      ...(nextStage() ? [{ id: "btn-next-stage", text: T("Next stage"), style: "btn-primary", act: playNext }] : []),
+      { id: "btn-retry", text: T("Play again"), style: nextStage() ? "btn" : "btn-primary", act: retry },
+      ...(res.total > 0 && r.item.kind !== "learn" && r.item.kind !== "duel" ? [{ id: "btn-share-score", text: T("Copy score challenge"), act: shareScore }] : []),
       { id: "btn-leave", text: T("Leave to title"), act: showTitle },
     ], nw);
   };
@@ -326,7 +387,7 @@ function results(L: Layout, w: number): void {
       ui.column("res-right", () => notes(half), { width: half, spacing: 8 });
     }, { width: w, spacing: 19, align: "start" });
   } else {
-    ui.row("score-wrap", table, { width: w, justify: "center" });
+    ui.row("score-wrap", table, { width: w, justify: "start" });
     ui.column("res-notes", () => notes(w), { width: w, spacing: 12 });
   }
 }
@@ -335,6 +396,7 @@ function results(L: Layout, w: number): void {
 function play(L: Layout, bh: number, inner: number, pad: number): void {
   const r = app.round;
   if (!r) return;
+  boostZone.width = 0;
   const hud = hudLines();
   const theme = themeOf(r.item);
   const fieldWidget = (fw: number, fh: number): void => {
@@ -342,7 +404,7 @@ function play(L: Layout, bh: number, inner: number, pad: number): void {
       role: "image", size: { width: fw, height: fh },
       draw: (rect) => {
         Object.assign(field, { x: rect.x, y: rect.y, width: rect.width, height: rect.height });
-        render.drawField("play", rect, frame().scale, r.state, theme, frame().time, frameDt);
+        render.drawField("play", rect, frame().scale, r.state, theme, frame().time, frameDt, { headingCue: app.rimRecovery });
       },
     });
   };
@@ -356,6 +418,7 @@ function play(L: Layout, bh: number, inner: number, pad: number): void {
       ui.column("hud", () => {
         para(hud.objective, hw, "text", "hud-objective");
         para(hud.progress, hw, "text", "hud-progress");
+        if (hud.tally) para(hud.tally, hw, "text", "hud-tally");
         pauseBtn();
       }, { width: hw, spacing: 6 });
     }, { width: L.lw, height: bh, spacing: 12.8, align: "center", padding: { start: 12.8, end: 12.8, top: 6.4, bottom: 6.4 } });
@@ -368,6 +431,23 @@ function play(L: Layout, bh: number, inner: number, pad: number): void {
       fieldWidget(fw, fh);
       centred(hud.objective, inner, "hud", "hud-objective");
       centred(hud.progress, inner, "hud", "hud-progress");
+      if (hud.tally) centred(hud.tally, inner, "hud", "hud-tally");
+      if (L.narrow && r.state.ruleset.mechanics.boost && r.item.kind !== "duel" && L.lh - 0.68 * L.lh > 200) {
+        // the empty lower half of a portrait phone: a pad for the boosting thumb
+        const bw = Math.min(inner, 340), bh = Math.min(110, Math.max(70, L.lh * 0.12));
+        ui.row("boost-row", () => {
+          ui.widget(T("Boost pad"), {
+            role: "none", size: { width: bw, height: bh },
+            draw: (rect) => {
+              Object.assign(boostZone, { x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+              const down = Session.human(r)?.boostOn;
+              draw.rect(rect.x, rect.y, rect.width, rect.height, down ? token("primary") : token("hi"));
+              draw.strokeRect(rect.x, rect.y, rect.width, rect.height, token("accent"), 2);
+            },
+          });
+        }, { width: inner, justify: "center" });
+        centred(T("Hold the pad to boost"), inner, "hud", "boost-pad-label");
+      }
       ui.row("pause-row", pauseBtn, { width: inner, justify: "center" });
     }, { width: inner + 2 * pad, spacing: 4, align: "center", padding: pad });
   }, { width: L.lw, justify: "center" });
@@ -375,7 +455,7 @@ function play(L: Layout, bh: number, inner: number, pad: number): void {
 
 export function drawScreens(): void {
   if (app.screen !== "help") { drawScreensImmediate(); return; }
-  const actions = ["steer_left","steer_right","boost","undo","pause"];
+  const actions = ["steer_left","steer_right","boost","undo","pause","p2_left","p2_right","p2_boost"];
   const version = JSON.stringify([(app as any).settings ?? (app as any).options ?? {}, (platform as any).options ?? {}, actions.map((action) => bindings(action))]);
   ui.retain!("help-screen", version, drawScreensImmediate);
 }

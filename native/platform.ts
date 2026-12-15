@@ -70,6 +70,8 @@ export function recordResult(item: Item, res: Result): Rec | null {
   return rec;
 }
 export function record(id: string): Rec | null { return data.records[id] ?? null; }
+/** Whether a Practice tactic style is earned by the clears in the save. */
+export function styleUnlocked(style: string): boolean { return Progress.styleUnlocked(data, style); }
 
 /** The sync chip (platform.js renderSync): offline for a guest, else saving… / synced. */
 export function syncState(): "offline" | "saving" | "synced" {

@@ -2,7 +2,7 @@
 
 **Status:** running specification of the shipped game (present tense).
 **Genre:** realtime growth arena, solo against bot rivals
-**Platform:** a StarHermit engine script game (engine 1.55.0, `engine.minor=55`): played natively by the StarHermit client and in browsers by the engine's web runtime (`index.html` is the engine's loader)
+**Platform:** a StarHermit engine script game (engine 1.57.0, `engine.minor=57`): played natively by the StarHermit client and in browsers by the engine's web runtime (`index.html` is the engine's loader)
 **Rendering:** a 2D ring drawn with `starhermit:draw` over a baked `starhermit:canvas` backdrop; menus and HUD on `starhermit:ui`
 
 ## 1. Product vision
@@ -33,16 +33,19 @@ The repeated loop is: **steer, collect mass, boost, shape routes, and force or a
 
 ### Scoring and victory
 
-Rank by peak length and survival; collisions and pickups are authoritative. Results show a component breakdown rather than one unexplained total. Store integers for score and simulation units; format values only in presentation. Ties use, in order: primary objective completion, fewer invalid actions, lower authoritative elapsed time, then stable session identifier.
+Rank by peak length and survival; collisions and pickups are authoritative. Body and thorn crashes leave collectible motes. The outer rim and inner island end a serpent's run without leaving motes. Older replay and state files carry their original wall-drop rules, and player records continue to use the same stage IDs. Results show a component breakdown rather than one unexplained total. Store integers for score and simulation units; format values only in presentation. Ties use, in order: primary objective completion, fewer invalid actions, lower authoritative elapsed time, then stable session identifier.
+
+Runaway Motes is a challenge with ringed motes that retreat from approaching serpents and slide along the ring edges. Catching one during a boost doubles its ordinary mote points and adds a visible boost-catch entry in the results. The other rounds keep their existing mote rules.
 
 ### Modes
 
 - **Learn:** interactive lessons introduce one rule at a time and require the player to perform the action.
 - **Journey:** authored progression with gradually combined mechanics and periodic mastery stages.
 - **Daily:** one shared seed and ruleset per UTC day, synchronized to platform time.
-- **Practice:** selectable difficulty, restart, undo where rules permit, and no effect on competitive rating.
+- **Practice:** selectable difficulty, a room and a tactic style, restart, undo where rules permit, and no effect on competitive rating.
+- **Duel:** two people steer in one ring on one device (no rivals, unranked, no records). The serpent still alive wins; with both alive at 75 seconds or both down, the higher total wins; equal totals are a draw.
 - **Challenge:** constrained goals such as move limits, speed targets, altered layouts, or restricted tools.
-- **Hosted play:** not offered. The game is solo against bot rivals; the title's “Invite a friend” only copies the platform invite link.
+- **Hosted play:** not offered. The game is solo against bot rivals (or two players on one device in a Duel); every rival is a bot, and no other players join from elsewhere; the title's “Invite a friend” only copies the platform invite link.
 
 ### Difficulty and content generation
 
@@ -65,10 +68,16 @@ Every transition has one owner and an explicit reason. Backgrounding (the runtim
 Every screen sits under a title bar (name, the signed-in player, the cloud sync chip — offline / saving… / synced — a UTC clock, and **?** for Help) in a centred column up to 760 px wide that scrolls when taller than the window.
 
 - **Title:** the ring vignette (a looping miniature of the ring with two serpents, fading into the page), the name, the tagline and the menu: Play, Daily Challenge, Journey, Learn, Challenge, Options (the runtime's Options menu), and Sign in with StarHermit for a guest or Invite a friend when signed in.
-- **Choose a mode:** five cards (Practice, Journey, Learn, Daily Challenge, Challenge) in auto-fit columns of at least 200 px.
-- **Practice:** Calm, Standard and Fierce (undo allowed, unranked).
+- **Choose a mode:** six cards (Practice, Journey, Learn, Daily Challenge, Challenge, Duel) in auto-fit columns of at least 200 px.
+- **Practice:** a room, a tactic style and a difficulty (undo allowed, unranked). Rooms set how crowded the ring is: Quiet (2 rivals), Classic (the difficulty's own count, the default) and Crowded (9); each room has its own seed. Styles are visible trade-offs: Hunter (boost 1.9× instead of 1.7×, but it drains a mass every 5 boost ticks and needs 30 mass), Baiter (mote reach 560 instead of 420, but base speed 40 instead of 42) and Builder (one trail tick per 1.5 mass instead of 2, but a mass every 4 boost ticks while boosting); Standard is always open. Hunter opens after clearing one Journey stage, Baiter after clearing one Challenge, Builder after three Journey clears; locked styles show their requirement. The chosen room and style show in the HUD and in the round's id (`practice-<difficulty>[-<room>][-<style>]`), so they stay out of ranked rounds.
 - **Daily Challenge:** today's ring name and brief, Play the daily challenge, Rules and details (Help, which returns here).
-- **Journey:** 40 stages under their five chapter headings; **Learn:** five lessons; **Challenge:** six constrained rings. Each list ends with a back button.
+- **Monthly Challenge:** the first card in Challenge shows the active UTC month and its rule. Even months halve the boost mass drain. Odd months double mote points. Each month has its own shared seed and local best, and a new start or retry uses the current month.
+- **Friend score challenges:** the results of a scored ring can copy a link for a friend. It opens the same seeded ring with the sender's total as the target. The results compare the friend's score with that target. Linked attempts leave ranked scores and ordinary progression records alone.
+- **Journey:** 40 stages grouped under five chapter headings. **Learn** offers five lessons. **Challenge** offers rings with distinct rules. Each list ends with a back button.
+- **Coil score:** a serpent whose own trail loops back to within 4 m of an older point (at least 40 trail points back) coils a smaller serpent whose head and body lie inside that loop. The coiled serpent is eliminated without leaving motes, and the coiler is credited an elimination and takes its mass. Coils are off unless a ruleset enables `mechanics.coil`; **Coil Clash** (a Challenge) enables them with slow, light rivals and a goal of two coils, shows a coil hint in the HUD, and announces each coil with a toast and a burst.
+- **Warden Ring:** a Challenge with a gold Warden, a giant that patrols the ring's midline counter-clockwise at 55 % speed, never eats, cannot die from collisions, and is toppled only by a coil (any mass). Touching its body ends the player's run. Its fall spills every body point as a three-value mote, and the goal is one elimination.
+- **Duel:** in a Duel the first player is the pale serpent (A / D, ← / →, Space / W / ↑, or the mouse) and the second the coloured one (J / L and I; rebindable). With touch, a finger that lands on the left half of the ring steers and boosts the first serpent and one on the right half the second, each toward its own finger. The HUD shows both scores and the controls; the results show who wins and each player's total.
+- **Powerup Grove:** blue crosses double mote pickup reach. Amber chevrons double the steering rate. Each effect lasts ten seconds, and pickups return after fifteen seconds. Rivals can collect both. A brief colored ring marks collection, and remaining effect time appears below the goal. The Grove uses a slower glide and awards eight points per second survived. The rim guard rebounds the player inward once during the first fifteen seconds if they hit the outer edge. The rebound tops up active powers to at least six seconds and carries the head inward for 0.7 seconds before applying any steering input. The heading arrow stays visible through the rebound and until the next steering input after it.
 - **The ring:** the playfield (up to 720 px wide and 68 % of the window tall), the objective line, the progress line (goal progress and length, or the lesson step) and the pause button.
 - **Paused:** Resume, Options (the runtime's volumes, graphics level, language, controls) and Leave to title.
 - **Results:** the headline (Goal complete! / Lesson complete! / Ring claimed you.), the score breakdown, the total with peak length and ticks, how the round ended, the item's records (best, goal met / plays, best peak), the leaderboard line for ranked rounds when signed in, Play again and Leave to title.
@@ -82,9 +91,10 @@ Layouts are picked by the window's logical size: narrow (≤ 700 px) tightens th
 
 | Action | Keys (default) | Gamepad | Pointer / touch |
 | --- | --- | --- | --- |
-| Steer left / right | ← / A, → / D | D-pad, left stick | the serpent turns toward the pointer over the ring (about its centre); a finger on the ring steers the same way |
-| Boost (hold) | Space, ↑, W | A (South), right trigger | press / hold on the ring |
+| Steer left / right | ← / A, → / D | D-pad, left stick | the serpent turns toward the pointer over the ring (about its centre); a finger on the ring steers the same way (one finger only steers; a second finger held on the ring boosts) |
+| Boost (hold) | Space, ↑, W | A (South), right trigger | mouse press / hold on the ring; a second finger held on the ring |
 | Undo (Practice) | U, Ctrl+Z | X (West) | — |
+| Duel player 2: left / right, boost | J / L, I | — | a finger on the right half of the ring |
 | Pause / resume | Esc, P | Start | the ⏸ button |
 
 Held steering keys turn the wanted heading at the rate the simulation turns (slower while boosting); both held means the last pressed wins. Players rebind keys and pads in the runtime's Options. Menus are navigable by Tab / arrows / Enter, the D-pad and South, and by pointer or touch.
@@ -150,14 +160,15 @@ Success targets for the first public test: median first-play time under 20 secon
   - `journey-phone.play` (390×844 @3, menus by touch): Journey stage 1 to its goal;
   - `challenge-land.play` (844×390 @3): the Ember Sprint challenge to its goal;
   - `menus.play` (desktop): the Daily brief and its rules, pause by Esc and the ⏸ button, Leave to title, Practice with undo, and the runtime's Options;
+  - `duel.play`, `warden.play`, `coil-clash.play` and `practice-room.play` (844×390): the Duel with both players' keys to its results, the Warden Ring and Coil Clash HUD hints and goals, and the Practice room and style pickers with their locked requirements and the Crowded room's HUD;
   - `.daily.play` (written at test time): today's Daily played by the bot to its end.
   The round scripts are generated by `tools/gen-plays.mjs` from a steering bot (`tools/plan.mjs`) that plays with the real rules and the client's round code; each expects the round's exact total, peak length and ticks.
-- `npm run test:browser` (`tools/browser-play.mjs`): the packaged loader in Chrome on the GPU at a desktop, a phone (DPR 3) and a phone sideways — keys, mouse steering and boost, pause and resume to results on the desktop; finger steering in Lesson 1 on the phone; today's Daily to results sideways — with no console errors or warnings.
+- `npm run test:browser` (`tools/browser-play.mjs`) plays the packaged loader in Chrome with desktop and phone viewports. It exercises desktop keys, mouse and pause, a finger drag in portrait Lesson 1, and a measured in-round turn, pause and results in landscape Ember Sprint at DPR 3. The landscape route also plays the Daily to results.
 - `npm run package` regenerates `index.html` and `starhermit-files.json` after every change; `npm run css` the UI styles.
 
 ## 10. Known limitations
 
-- The old pointer steering is kept as it was: the mouse steers by hovering over the ring and a finger on the ring also boosts while it is down (in stages that allow boost).
+- The mouse steers by hovering over the ring and boosts while pressed (in stages that allow boost); touch steers with one finger and boosts with a second.
 - Results gained a Leave to title button and Help returns to the screen it was opened from (the browser build's Help always went back to the title).
 
 <!-- regional-localization:start -->
@@ -168,9 +179,9 @@ The string tables include complete regional variants for `fr-BE`, `de-BE`, `en-S
 
 <!-- regional-localization:end -->
 
-## Engine 1.55.0
+## Engine 1.57.0
 
-Browser play uses the StarHermit 1.55.0 web runtime on WebGPU, or WebGL 2 where WebGPU is missing. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
+Browser play uses the StarHermit 1.57.0 web runtime on WebGPU, or WebGL 2 where WebGPU is missing. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
 
 The help screen replays through retained native UI while its contents, options, layout and key bindings are unchanged.
 
@@ -178,4 +189,10 @@ Browser rendering uses the engine's asynchronous pipeline creation so newly enco
 
 On engine 1.53.0 and later, browser play through WebGL 2 compiles a frame's shader programs together and holds that frame until they are linked, blends skinned meshes in one pass, reuses the window pass's depth, and uses a hardware WebGL 2 context when WebGPU's adapter is software.
 
-On engine 1.55.0 (host API minor 55), slow devices get the engine's resolution and quality budget at the lowest graphics levels.
+Host API minor 57 gives the runtime's Options panel Auto and Custom graphics. Browser Auto uses GPU frame timings when WebGPU exposes timestamp queries, and it keeps the current resolution if lowering it fails to improve frame pacing.
+
+## Gentle starts and danger cues
+
+Lessons, the first ten Journey stages and Calm practice carry a rim guard with three charges for the first two minutes: each touch of the outer rim turns the serpent back (a toast and the HUD's remaining-time line say so). Other rounds keep none. In every round the outer rim and the island flush red, brighter and thicker, as the player's head comes within 42 m of them, and the first approach also shows a one-time toast. Results state what ended the run, how far the player got (metres or points, with a ten-segment bar and a percentage), and a "New best!" line when the record improved. Every round shows a steer hint, and a boost hint where boost is allowed, until the player first steers.
+
+The same guard (`rimGuardCharges`) also turns the serpent back from the central island, with its own island tip on results. After a Journey win a "Next stage" button starts the following stage. On touch, one finger steers on the ring; a second finger boosts, and on portrait phones a "Boost pad" under the ring can be held for boost.

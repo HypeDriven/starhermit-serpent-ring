@@ -1,0 +1,122 @@
+# viewport 1440x900@1
+ready
+until 600 Steer, gather light
+save a-title
+click =Journey
+until 300 First Sprouts
+save a-journey
+click 1. First Light
+until 300 · length
+save a-start
+hold KeyD
+frames 12
+release KeyD
+frames 10
+hold KeyA
+frames 16
+release KeyA
+frames 10
+hold KeyD
+frames 20
+release KeyD
+frames 10
+save a-s2
+hold KeyA
+frames 12
+release KeyA
+frames 10
+hold KeyD
+frames 16
+release KeyD
+frames 10
+hold KeyA
+frames 20
+release KeyA
+frames 10
+save a-s5
+hold KeyD
+frames 12
+release KeyD
+frames 10
+hold KeyA
+frames 16
+release KeyA
+frames 10
+hold KeyD
+frames 20
+release KeyD
+frames 10
+save a-s8
+hold KeyA
+frames 12
+release KeyA
+frames 10
+hold KeyD
+frames 16
+release KeyD
+frames 10
+hold KeyA
+frames 20
+release KeyA
+frames 10
+save a-s11
+hold Space
+frames 25
+release Space
+save a-boost
+repeat 2400 until Play again
+key KeyD 8
+frames 25
+key KeyA 8
+frames 25
+end
+save a-end
+click =Leave to title
+until 300 Steer, gather light
+click =Play
+until 120 =Practice
+click =Practice
+until 60 Room — how crowded the ring is
+click =○ Crowded room · 9 rivals
+until 20 ● Crowded room · 9 rivals
+click Fierce —
+until 120 · length
+save p-start
+repeat 1800 until Play again
+hold KeyD
+frames 15
+release KeyD
+hold KeyA
+frames 15
+release KeyA
+frames 20
+end
+save p-end
+click =Leave to title
+until 300 Steer, gather light
+click =Challenge
+until 240 Coil Clash
+click =Coil Clash
+until 60 Loop your body around a smaller rival to coil it.
+save c-brief
+until 120 · length
+save c-start
+hold KeyD
+frames 60
+save c-1
+frames 60
+save c-2
+frames 60
+release KeyD
+save c-3
+hold KeyA
+frames 40
+release KeyA
+save c-4
+repeat 1500 until Play again
+key KeyD 8
+frames 20
+key KeyA 8
+frames 20
+end
+save c-end

@@ -1,0 +1,10 @@
+# viewport 844x390@1
+ready
+until 420 Steer, gather light
+click =Challenge
+until 240 Coil Clash
+click =Coil Clash
+until 60 Loop your body around a smaller rival to coil it.
+expect Goal 0 / 2
+frames 12
+save coil-clash-playing

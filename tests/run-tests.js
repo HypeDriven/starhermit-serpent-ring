@@ -1,14 +1,16 @@
 /**
  * Serpent Ring — test runner (node tests/run-tests.js / npm test).
  */
-import { JOURNEY, CHALLENGES, LESSONS, validateAllContent, dailyContent } from '../js/content.js';
+import { JOURNEY, CHALLENGES, LESSONS, contentById, practiceContent, DUEL, validateAllContent, dailyContent, monthlyContent, monthlyKey } from '../js/content.js';
 import {
   createGame, defaultRuleset, step, applyCommand, getLegalActions, hashState,
-  makeResult, getResults, scoreBreakdown, seedFromString, cloneState, HEADING_MAX,
+  makeResult, getResults, scoreBreakdown, totalScore, seedFromString, cloneState, HEADING_MAX, TICK_RATE, angleToHeading,
+  makeReplay, finalizeReplay, verifyReplay,
 } from '../js/rules.js';
-import { LESSON_CHECKS, createRound, tick, finished, human, aim, undo as undoRound } from '../js/session.js';
+import { LESSON_CHECKS, createRound, tick, finished, human, aim, seats, duelOutcome, undo as undoRound } from '../js/session.js';
 import * as look from '../js/look.js';
 import * as progress from '../js/progress.js';
+import { friendChallengeLink, readFriendChallenge } from '../js/friend-challenge.js';
 
 let passed = 0;
 let failed = 0;
@@ -33,6 +35,292 @@ const game = (over = {}, seed = seedFromString('test')) =>
 
 await t('journey has 40 stages', () => check(JOURNEY.length === 40));
 await t('challenges present', () => check(CHALLENGES.length >= 6));
+await t('monthly rings rotate at UTC month boundaries with a distinct seed, balance and local record ID', () => {
+  const before = monthlyKey(new Date('2026-12-31T23:59:59Z'));
+  const after = monthlyKey(new Date('2027-01-01T00:00:00Z'));
+  check(before === '2026-12' && after === '2027-01');
+  const lowCost = monthlyContent(before), doublePoints = monthlyContent(after);
+  check(lowCost.seed !== doublePoints.seed && lowCost.id !== doublePoints.id);
+  check(lowCost.kind === 'monthly' && !lowCost.ranked && !doublePoints.ranked);
+  check(lowCost.ruleset.serpent.boostDrainInterval === 12 && lowCost.ruleset.scoring.mote === 10);
+  check(doublePoints.ruleset.serpent.boostDrainInterval === 6 && doublePoints.ruleset.scoring.mote === 20);
+  check(JSON.stringify(contentById(lowCost.id)) === JSON.stringify(lowCost));
+  check(contentById('monthly-2026-13') === null);
+});
+await t('score challenge links reproduce the same seed and rules for signed-out friends', () => {
+  for (const id of ['ch-runaway-motes', 'practice-calm', 'daily-2026-02-28', 'monthly-2026-12']) {
+    const original = contentById(id);
+    const link = friendChallengeLink(id, 1234);
+    check(!!link);
+    const payload = new URLSearchParams(new URL(link).hash.slice(1)).get('p.friend');
+    const opened = readFriendChallenge(payload);
+    check(opened?.friendScore === 1234);
+    check(opened.seed === original.seed);
+    check(JSON.stringify(opened.ruleset) === JSON.stringify(original.ruleset));
+  }
+  for (const payload of ['2.ch-runaway-motes.10', '1.learn-boost.10', '1.daily-2026-02-30.10',
+    '1.monthly-2026-13.10', '1.ch-runaway-motes.0', '1.ch-runaway-motes.99999999', '1.practice-bogus.10', '1.none.10']) {
+    check(readFriendChallenge(payload) === null, payload);
+  }
+});
+await t('ringed motes flee and award extra points only during boost', () => {
+  const state = game({ bots: { count: 0 }, motes: { target: 0, fleeEvery: 6 } });
+  const player = state.serpents[0];
+  Object.assign(player, { x: 5000, y: 0, heading: 0, targetHeading: 0, mass: 24 });
+  state.motes.push({ id: 1, x: 6000, y: 0, v: 2, bloom: false, flee: true });
+  const twin = cloneState(state);
+  step(state);
+  step(twin);
+  check(state.motes[0].x > 6000, 'the mote did not retreat');
+  check(hashState(state) === hashState(twin), 'the fleeing route was not deterministic');
+
+  state.motes[0].x = player.x + 390;
+  const boosted = cloneState(state);
+  check(applyCommand(boosted, { id: 1, serpent: player.id, type: 'boost', on: true }).ok, 'boost did not start');
+  const normalEat = step(state).find(e => e.type === 'eat');
+  const boostEat = step(boosted).find(e => e.type === 'eat');
+  check(normalEat && normalEat.bonus === undefined, 'normal catch awarded a boost bonus');
+  check(boostEat?.bonus === 10, 'boost catch missed its visible bonus');
+  check(totalScore(boosted.ruleset, boosted.serpents[0]) === totalScore(state.ruleset, player) + 10, 'boost catch was not scored');
+  check(scoreBreakdown(boosted.ruleset, boosted.serpents[0]).find(row => row.key === 'boostCatches')?.amount === 10);
+});
+await t('Powerup Grove starts with two distinct pickups within reach of the spawn heading', () => {
+  const item = contentById('ch-powerup-grove');
+  const round = createRound(item);
+  const collected = new Set();
+  for (let i = 0; i < 240; i++) {
+    for (const event of tick(round)) {
+      if (event.type === 'powerup' && event.serpent === human(round).id) collected.add(event.kind);
+    }
+  }
+  check(collected.has('reach') && collected.has('turn'), 'the spawn route should reach both pickups');
+  check(!finished(round), 'the ring should leave time to steer with the powerups');
+  check(human(round).powerups.turn > round.state.tick, 'quick turn should still be active after eight seconds');
+  check(scoreBreakdown(item.ruleset, human(round)).find(row => row.key === 'survival')?.amount === 64);
+});
+await t('Powerup Grove rim guard turns the player back once and expires', () => {
+  const base = { bots: { count: 0 }, motes: { target: 0 }, serpent: { spawnInvuln: 0 } };
+  const item = contentById('ch-powerup-grove');
+  const round = createRound({ ...item, ruleset: defaultRuleset({ ...base, arena: item.ruleset.arena }) });
+  const me = human(round);
+  const rim = item.ruleset.arena.outer - round.state.ruleset.serpent.bodyRadius;
+  const aimAtRim = () => Object.assign(me, { x: rim - 5, y: 0, heading: 0, targetHeading: 0 });
+  aimAtRim();
+  me.powerups = { reach: 2 * TICK_RATE };
+  const events = tick(round);
+  check(events.some(event => event.type === 'rim-guard' && event.serpent === me.id));
+  check(me.alive && me.rimGuardUsed && me.x < rim && round.desiredHeading === HEADING_MAX / 2);
+  check(rim - me.x >= 24 * round.state.ruleset.serpent.baseSpeed, 'the rebound should give the player room to steer');
+  check(me.powerups.reach === round.state.tick + 6 * TICK_RATE && me.powerups.turn === undefined,
+    'the rebound should top up active powers without granting uncollected powers');
+  check(hashState(round.state) === hashState(cloneState(round.state)), 'the used guard must survive replay cloning');
+  aim(round, 0);
+  for (let i = 0; i < item.ruleset.arena.rimGuardSteerTicks; i++) tick(round);
+  check(me.alive && me.heading === HEADING_MAX / 2 && me.targetHeading === 0,
+    'the rebound should carry the head inward while retaining the requested direction');
+  tick(round);
+  check(me.heading !== HEADING_MAX / 2, 'the requested steering should apply at the end of the rebound');
+  aimAtRim();
+  tick(round);
+  check(finished(round), 'the second rim hit must end the round');
+
+  const expired = game({ ...base, arena: item.ruleset.arena });
+  expired.tick = item.ruleset.arena.rimGuardTicks - 1;
+  Object.assign(expired.serpents[0], { x: rim - 5, y: 0, heading: 0, targetHeading: 0 });
+  check(step(expired).some(event => event.type === 'death' && event.cause === 'wall'), 'expired guard protected a rim hit');
+  const inner = game({ ...base, arena: item.ruleset.arena });
+  Object.assign(inner.serpents[0], { x: item.ruleset.arena.inner + inner.ruleset.serpent.bodyRadius + 5, y: 0,
+    heading: HEADING_MAX / 2, targetHeading: HEADING_MAX / 2 });
+  check(step(inner).some(event => event.type === 'death' && event.cause === 'wall'), 'guard must not protect the inner island');
+});
+await t('powerups change reach and turning temporarily, survive replay cloning, and return to the field', () => {
+  const settings = {
+    bots: { count: 0 }, motes: { target: 0 },
+    powerups: [{ kind: 'reach', x: 5000, y: 0 }, { kind: 'turn', x: 5000, y: 0 }],
+  };
+  const state = game(settings);
+  const ordinary = game({ ...settings, powerups: [] });
+  for (const copy of [state, ordinary]) {
+    Object.assign(copy.serpents[0], { x: 5000, y: 0, heading: 0, targetHeading: 16000 });
+    copy.motes.push({ id: 1, x: 5680, y: 0, v: 2, bloom: false });
+  }
+  step(state);
+  step(ordinary);
+  const player = state.serpents[0];
+  check(state.motes.length === 0 && ordinary.motes.length === 1, 'wide reach missed the distant mote');
+  check(player.heading === ordinary.serpents[0].heading * 2, 'quick turn did not change steering');
+  check(player.powerups.reach === 1 + 10 * TICK_RATE && player.powerups.turn === player.powerups.reach);
+  check(state.powerups.every(pickup => pickup.readyTick === 1 + 15 * TICK_RATE));
+  check(hashState(state) === hashState(cloneState(state)), 'pickup cooldowns and effects must round-trip');
+
+  state.tick = player.powerups.turn - 1;
+  Object.assign(player, { x: 5000, y: 0, heading: 0, targetHeading: 16000 });
+  state.motes.push({ id: 2, x: 5680, y: 0, v: 2, bloom: false });
+  check(!step(state).some(event => event.type === 'powerup'), 'picked-up items returned early');
+  check(player.heading === ordinary.serpents[0].heading && state.motes.length === 1, 'benefit did not expire');
+
+  state.tick = state.powerups[0].readyTick - 1;
+  Object.assign(player, { x: 5000, y: 0 });
+  check(step(state).filter(event => event.type === 'powerup').length === 2, 'both pickups should return');
+});
+await t('coil score: a body ring eliminates a smaller serpent and pays its mass, only when enabled', () => {
+  const build = (mechanics, victimMass = 10, victimOutside = false) => {
+    const state = createGame({
+      seed: 5, modeId: 'test',
+      ruleset: defaultRuleset({ bots: { count: 0 }, motes: { target: 0 }, mechanics, serpent: { spawnInvuln: 0 } }),
+      players: [{ id: 'big', name: 'Big', isBot: false }, { id: 'small', name: 'Small', isBot: false }],
+    });
+    const [big, small] = state.serpents;
+    big.mass = 200;
+    big.trail = Array.from({ length: 139 }, (_, k) => ({
+      x: Math.round(6000 + 1000 * Math.cos(-k * 0.045)), y: Math.round(1000 * Math.sin(-k * 0.045)),
+    }));
+    big.x = big.trail[0].x; big.y = big.trail[0].y;
+    big.heading = big.targetHeading = HEADING_MAX * 3 / 4;
+    const cx = victimOutside ? 9000 : 6000;
+    small.mass = victimMass;
+    small.x = cx; small.y = 0;
+    small.heading = small.targetHeading = 0;
+    small.trail = Array.from({ length: 45 }, (_, k) => ({ x: cx - k * 4, y: 0 }));
+    return state;
+  };
+  const on = build({ coil: true });
+  const events = step(on);
+  const [big, small] = on.serpents;
+  check(!small.alive && small.deathCause === 'coil', 'the coiled serpent survived');
+  check(events.some(e => e.type === 'coil' && e.serpent === 'big' && e.victim === 'small' && e.mass === 10), 'no coil event');
+  check(big.alive && big.score.eliminations === 1 && big.mass === 210, 'elimination or mass was not paid');
+  check(on.motes.length === 0, 'a coil must not leave motes');
+  check(hashState(on) === hashState(cloneState(on)), 'coil state must round-trip');
+
+  const off = build({}); step(off);
+  check(off.serpents[1].alive, 'coil fired while disabled');
+  const larger = build({ coil: true }, 300); step(larger);
+  check(larger.serpents[1].alive, 'a larger serpent was coiled');
+  const outside = build({ coil: true }, 10, true); step(outside);
+  check(outside.serpents[1].alive, 'a serpent outside the ring was coiled');
+});
+await t('boss: a scripted giant patrols the ring, never eats, and falls only to a coil, spilling a mote pile', () => {
+  const build = () => createGame({
+    seed: 9, modeId: 'test',
+    ruleset: defaultRuleset({
+      bots: { count: 0 }, motes: { target: 0, maxField: 420 }, mechanics: { coil: true }, serpent: { spawnInvuln: 0 },
+      goals: [{ type: 'eliminate', value: 1 }], winBy: 'goal', boss: { mass: 0, speedPct: 55 },
+    }),
+    players: [{ id: 'p1', name: 'You', isBot: false }],
+  });
+  const patrol = build();
+  const boss = patrol.serpents.find((s) => s.boss);
+  check(boss && boss.isBot && boss.speedPct === 55, 'no boss was created');
+  patrol.motes.push({ id: 1, x: boss.x, y: boss.y, v: 3 });
+  for (let i = 0; i < 600; i++) { patrol.serpents[0].alive = true; patrol.serpents[0].x = 0; patrol.serpents[0].y = 9000; step(patrol); }
+  const r = Math.hypot(boss.x, boss.y);
+  check(boss.alive && boss.mass === 0, 'the boss ate or died on patrol');
+  check(r > patrol.arena.inner + 400 && r < patrol.arena.outer - 400, 'the boss left the ring: ' + r);
+  check(boss.trail.length === 45, 'the boss length changed: ' + boss.trail.length);
+
+  const state = build();
+  const [me, warden] = [state.serpents[0], state.serpents[1]];
+  me.mass = 200;
+  me.trail = Array.from({ length: 139 }, (_, k) => ({
+    x: Math.round(6000 + 1000 * Math.cos(-k * 0.045)), y: Math.round(1000 * Math.sin(-k * 0.045)),
+  }));
+  me.x = me.trail[0].x; me.y = me.trail[0].y;
+  me.heading = me.targetHeading = HEADING_MAX * 3 / 4;
+  warden.x = 6000; warden.y = 0; warden.heading = warden.targetHeading = 0;
+  warden.trail = Array.from({ length: 45 }, (_, k) => ({ x: 6000 - k * 4, y: 0 }));
+  const events = step(state);
+  check(!warden.alive && warden.deathCause === 'coil', 'the boss survived the coil');
+  const coil = events.find((e) => e.type === 'coil');
+  check(coil && coil.boss && coil.mass === 0, 'no boss coil event');
+  check(me.mass === 200 && me.score.eliminations === 1, 'the coiler was paid mass instead of a pile');
+  check(state.motes.length === 45 && state.motes.every((m) => m.v === 3), 'the boss did not spill its body: ' + state.motes.length);
+  check(state.phase === 'terminal' && state.terminal.reason === 'goal-reached', 'toppling the boss did not finish the round');
+  check(hashState(state) === hashState(cloneState(state)), 'boss state must round-trip');
+
+  const touch = build();
+  const [victim, giant] = touch.serpents;
+  victim.invuln = 0; victim.x = giant.trail[10].x; victim.y = giant.trail[10].y;
+  step(touch);
+  check(touch.serpents[0].alive === false && giant.alive, 'touching the boss must be fatal to the player only');
+  check(touch.phase === 'terminal' && touch.terminal.reason === 'collision', 'the Warden crediting itself a kill must not count as the goal: ' + touch.terminal?.reason);
+});
+await t('bot starting mass and speed are opt-in per ruleset', () => {
+  const plain = game({ bots: { count: 1 } });
+  check(plain.serpents[1].mass === 0 && !plain.serpents[1].speedPct, 'defaults changed');
+  const slow = game({ bots: { count: 1, startingMass: 12, speedPct: 70 }, serpent: { startingMass: 40 } });
+  check(slow.serpents[0].mass === 40 && slow.serpents[1].mass === 12 && slow.serpents[1].speedPct === 70, 'bot options not applied');
+  const a = slow.serpents[1], x0 = a.x, y0 = a.y;
+  slow.serpents[0].alive = false;
+  step(slow);
+  const moved = Math.hypot(a.x - x0, a.y - y0);
+  check(moved > 25 && moved < 32, 'a 70% serpent should move about 29 units a tick: ' + moved);
+});
+await t('Coil Clash and Warden Ring are authored challenges that enable coils', () => {
+  for (const id of ['ch-coil-clash', 'ch-warden']) {
+    const c = contentById(id);
+    check(c && c.kind === 'challenge' && c.ruleset.mechanics.coil && c.ruleset.goals[0].type === 'eliminate', id + ' is wrong');
+  }
+  check(contentById('ch-warden').ruleset.boss, 'Warden Ring has no boss');
+});
+await t('practice rooms and tactic styles: ids round-trip, styles stay visible trade-offs, unlocks follow clears', () => {
+  const classic = practiceContent('standard');
+  check(classic.id === 'practice-standard' && classic.ruleset.bots.count === 4, 'classic practice changed');
+  check(practiceContent('standard', 'quiet').ruleset.bots.count === 2, 'quiet room');
+  check(practiceContent('standard', 'crowded').ruleset.bots.count === 9, 'crowded room');
+  check(practiceContent('calm', 'crowded').seed !== practiceContent('calm').seed, 'rooms share a seed');
+  const hunter = practiceContent('fierce', 'quiet', 'hunter');
+  check(hunter.id === 'practice-fierce-quiet-hunter' && contentById(hunter.id).id === hunter.id, 'id did not round-trip');
+  check(hunter.ruleset.serpent.boostNum === 19 && hunter.ruleset.serpent.minBoostMass === 30, 'hunter trade-off missing');
+  check(practiceContent('standard', 'classic', 'baiter').ruleset.serpent.eatRadius === 560, 'baiter reach');
+  check(practiceContent('standard', 'classic', 'builder').ruleset.serpent.massPerTrail === 1.5, 'builder body');
+  check(practiceContent('standard', 'nowhere') === null && contentById('practice-standard-hunter-quiet-x') === null, 'bad ids resolve');
+  check(contentById('practice-standard-hunter').ruleset.allowUndo, 'practice lost undo');
+  const doc = progress.emptyDoc();
+  check(progress.styleUnlocked(doc, 'standard') && !['hunter', 'baiter', 'builder'].some((x) => progress.styleUnlocked(doc, x)), 'styles open from the start');
+  doc.records.j01 = { plays: 1, wins: 1, best: 1, bestPeak: 1 };
+  check(progress.styleUnlocked(doc, 'hunter') && !progress.styleUnlocked(doc, 'baiter'), 'hunter should need one Journey clear');
+  doc.records['ch-mote-rush'] = { plays: 1, wins: 0, best: 1, bestPeak: 1 };
+  check(!progress.styleUnlocked(doc, 'baiter'), 'a lost challenge unlocked baiter');
+  doc.records['ch-mote-rush'].wins = 1;
+  check(progress.styleUnlocked(doc, 'baiter') && !progress.styleUnlocked(doc, 'builder'), 'baiter should need one Challenge clear');
+  doc.records.j02 = { plays: 1, wins: 1, best: 1, bestPeak: 1 }; doc.records.j03 = { plays: 1, wins: 1, best: 1, bestPeak: 1 };
+  check(progress.styleUnlocked(doc, 'builder'), 'builder should need three Journey clears');
+});
+await t('duel: two human seats steer and boost independently; the survivor wins, else the higher total, else a draw', () => {
+  const cur = createRound(DUEL);
+  const [a, b] = cur.state.serpents;
+  check(!a.isBot && !b.isBot && cur.state.serpents.length === 2 && seats(cur).length === 2, 'a duel has two human serpents');
+  check(contentById('duel') === DUEL && DUEL.ruleset.bots.count === 0, 'duel content');
+  const h1 = a.targetHeading;
+  aim(cur, 2.0, 1);
+  tick(cur); // steering commands settle on the next tick
+  check(a.targetHeading === h1 && b.targetHeading === angleToHeading(2.0), 'seat 2 steered seat 1 or did not steer');
+  a.mass = 100; b.mass = 100;
+  cur.p2.boostWanted = true;
+  tick(cur);
+  check(b.boostOn && !a.boostOn, 'boost did not follow its own seat');
+  cur.p2.steerDir = 1;
+  const before = cur.p2.desiredHeading;
+  tick(cur);
+  check(cur.p2.desiredHeading !== before && cur.steerDir === 0, 'left seat 2 key moved the wrong seat');
+  check(duelOutcome(cur).rows.length === 2, 'outcome rows');
+  // outcome rules
+  const out = (alive1, alive2, m1, m2) => {
+    const c = createRound(DUEL);
+    const [x, y] = c.state.serpents;
+    x.alive = alive1; y.alive = alive2; x.score.motes = m1; y.score.motes = m2;
+    return duelOutcome(c).winner;
+  };
+  check(out(true, false, 0, 50) === 'p1' && out(false, true, 50, 0) === 'p2', 'the survivor must win');
+  check(out(true, true, 5, 3) === 'p1' && out(true, true, 3, 5) === 'p2' && out(false, false, 4, 9) === 'p2', 'higher total must win');
+  check(out(true, true, 4, 4) === null, 'equal totals are a draw');
+  // the round ends when one falls
+  const c = createRound(DUEL);
+  c.state.serpents[1].alive = false;
+  tick(c);
+  check(finished(c) && c.state.terminal.reason === 'last-standing', 'a duel must end when one serpent falls');
+});
 await t('lessons present', () => check(LESSONS.length === 5));
 
 // Keep authored lesson checks and the Learn-mode tracker (js/session.js) in step.
@@ -102,16 +390,38 @@ await t('malformed and out-of-range commands are rejected', () => {
   check(!applyCommand(s0, dup).ok, 'duplicate id accepted');
 });
 
-await t('hitting the rim ends a solo round', () => {
-  const s0 = game({ bots: { count: 0 } });
-  const me = s0.serpents[0];
+await t('hitting either wall ends a solo round without a drop', () => {
+  for (const inner of [false, true]) {
+    const state = game({ bots: { count: 0 }, motes: { target: 0 } });
+    const me = state.serpents[0];
+    me.invuln = 0;
+    me.x = inner ? state.arena.inner + 10 : state.arena.outer - 10;
+    me.y = 0;
+    const events = step(state);
+    check(events.some((e) => e.type === 'death' && e.cause === 'wall'), 'missing wall death');
+    check(state.terminal?.reason === 'collision', 'round did not end by collision');
+    check(state.moteSeq === 0, 'wall death spawned motes');
+  }
+});
+
+await t('non-wall deaths still leave motes', () => {
+  const state = game({ bots: { count: 0 }, motes: { target: 0 } });
+  const me = state.serpents[0];
   me.invuln = 0;
-  me.x = s0.arena.outer - 10;
-  me.y = 0;
-  step(s0);
-  check(!me.alive, 'serpent survived the wall');
-  check(s0.phase === 'terminal', 'round did not end');
-  check(s0.terminal.reason === 'collision', 'unexpected reason ' + s0.terminal.reason);
+  state.arena.thorns.push({ x: me.x, y: me.y, r: 450 });
+  const events = step(state);
+  check(events.some((e) => e.type === 'death' && e.cause === 'thorn'), 'missing thorn death');
+  check(state.motes.length > 0, 'thorn death left no motes');
+});
+
+await t('legacy wall deaths retain their replay drops and hashes', () => {
+  const oldRules = defaultRuleset({ bots: { count: 0 }, motes: { target: 0 } });
+  delete oldRules.motes.wallDrops;
+  const state = createGame({ seed: 37, ruleset: oldRules });
+  const replay = makeReplay(state);
+  while (state.phase === 'active' && state.tick < 500) step(state);
+  check(state.serpents[0].deathCause === 'wall' && state.motes.length > 0, 'legacy wall drop lost');
+  check(verifyReplay(finalizeReplay(replay, state)).ok, 'legacy replay failed to verify');
 });
 
 await t('undo is legal only where the ruleset permits and rewinds state', () => {

@@ -5,11 +5,12 @@
 // steered by keys and by the mouse over the ring, boosted, paused by Escape
 // and resumed, and played to its results; on the phone Lesson 1 is steered
 // by a finger dragged around the ring (touch steering, CDP touch events),
-// then paused and left; sideways today's Daily runs to its results. Widgets
+// then paused and left; sideways Ember Sprint verifies in-round touch steering
+// and continues to its results, followed by the Daily. Widgets
 // are found through the page's accessibility mirror of the engine's UI.
 // Screenshots of each step go to --shots. Fails on console errors or
 // warnings, the runtime's error screen, or a view that does not finish.
-//   node tools/browser-play.mjs [GAME_DIR] [--shots OUT_DIR]
+//   node tools/browser-play.mjs [GAME_DIR] [--view desktop|phone|landscape] [--shots OUT_DIR] [--webgl2]
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from 'node:fs';
@@ -21,6 +22,9 @@ const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[
 const shots = opt('--shots', null);
 
 function findPlaywright() {
+  const require = createRequire(import.meta.url);
+  try { return require('playwright-core'); }
+  catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; }
   const roots = [dir, resolve(dir, '..'), ...readdirSync(resolve(dir, '..')).map((d) => resolve(dir, '..', d))];
   for (const r of roots) {
     const p = join(r, 'node_modules', 'playwright-core');
@@ -43,13 +47,14 @@ const server = createServer((req, res) => {
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}/${args.includes('--webgl2') ? '?webgl2' : ''}`;
 
 const views = [
   { name: 'desktop', viewport: { width: 1280, height: 800 } },
   { name: 'phone', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
   { name: 'landscape', viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
-];
+].filter((v) => v.name === opt('--view', v.name));
+if (!views.length) throw new Error('unknown --view');
 
 const { launchChrome } = await import('/home/albert/games/tools/gpu-chrome.mjs');
 const { browser, gpu, close } = await launchChrome(chromium);
@@ -76,9 +81,17 @@ for (const v of views) {
   const press = async (name) => {
     const el = typeof name === 'string' ? find(name) : page.getByRole('button', { name }).first();
     await el.waitFor({ timeout: 15000 });
-    const b = await el.boundingBox();
+    let b = null;
+    for (let i = 0; i < 50 && !(b && b.width > 0); i++) { b = await el.boundingBox(); if (!b) await page.waitForTimeout(200); }
+    if (!b) throw new Error(`no bounding box for ${name}`);
     const x = b.x + b.width / 2, y = b.y + b.height / 2;
-    if (cdp) {
+    const vh = page.viewportSize().height;
+    console.log(`# press ${name} at ${Math.round(x)},${Math.round(y)} of ${page.viewportSize().width}x${vh}`);
+    if (y < 0 || y > vh - 40) {
+      // below the fold of a short landscape list: the keyboard reaches it
+      await el.focus();
+      await page.keyboard.press('Enter');
+    } else if (cdp) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
       await page.waitForTimeout(80);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -88,9 +101,39 @@ for (const v of views) {
   const field = async () => {
     const f = page.getByRole('img', { name: 'Serpent Ring playfield' }).or(page.getByText('Serpent Ring playfield', { exact: true })).first();
     await f.waitFor({ timeout: 30000 });
-    return f.boundingBox();
+    for (let i = 0; i < 100; i++) {
+      const box = await f.boundingBox();
+      if (box && box.width > 0) return box;
+      await page.waitForTimeout(200);
+    }
+    throw new Error('playfield has no bounding box');
   };
   const results = async (ms) => { await find('Play again').waitFor({ timeout: ms }); await page.waitForTimeout(600); };
+  // The white player head is distinct from the pale-blue body and coloured
+  // rivals and motes. Read its horizontal position from the rendered field.
+  const playerHeadX = async (b) => {
+    const png = await page.screenshot({ clip: b, scale: 'css' });
+    return page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const { width, height } = bitmap;
+      const g = new OffscreenCanvas(width, height).getContext('2d');
+      g.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const { data } = g.getImageData(0, 0, width, height);
+      const columns = [];
+      for (let x = Math.floor(width * 0.5); x < Math.ceil(width * 0.9); x++) {
+        let count = 0;
+        for (let y = Math.floor(height * 0.2); y < Math.ceil(height * 0.6); y++) {
+          const i = (y * width + x) * 4;
+          if (data[i] >= 250 && data[i + 1] >= 250 && data[i + 2] >= 250) count++;
+        }
+        if (count >= 3) columns.push(x);
+      }
+      if (!columns.length) throw new Error('white player head not visible');
+      return columns[Math.floor(columns.length / 2)];
+    }, png.toString('base64'));
+  };
   let reached = false;
   try {
     await shot('title');
@@ -137,16 +180,46 @@ for (const v of views) {
       await press('Leave to title');
       await find('Daily Challenge').waitFor({ timeout: 15000 });
     } else {
+      await press('Challenge');
+      await press(/^Ember Sprint/);
+      const b = await field();
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      const radius = b.width * 0.3;
+      const initialX = await playerHeadX(b);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cx, y: cy - radius, id: 2 }] });
+      try {
+        for (let i = 1; i <= 8; i++) {
+          const angle = Math.PI * i / 16;
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: cx - Math.sin(angle) * radius, y: cy - Math.cos(angle) * radius, id: 2 }] });
+          await page.waitForTimeout(40);
+        }
+        let x = initialX;
+        const deadline = Date.now() + 5000;
+        while (x > initialX - b.width * 0.04 && Date.now() < deadline) {
+          await page.waitForTimeout(180);
+          x = await playerHeadX(b);
+        }
+        console.log(`# Ember Sprint head x ${initialX} → ${x} CSS px`);
+        if (x > initialX - b.width * 0.04) throw new Error('Ember Sprint did not turn left during the touch drag');
+        await shot('ember-steering');
+      } finally {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
+      await press('Pause game');
+      await find('Resume').waitFor({ timeout: 15000 });
+      await press('Resume');
+      await results(90000);
+      await shot('ember-results');
+      await press('Leave to title');
       await press('Daily Challenge');
       await press('Play the daily challenge');
       await field();
-      await page.waitForTimeout(2500);
       await shot('daily');
       await results(150000);
       await shot('daily-results');
     }
     reached = true;
-  } catch (e) { problems.push(`play: ${String(e.message || e).split('\n')[0]}`); await shot('failed'); }
+  } catch (e) { problems.push(`play: ${String(e.message || e).split('\n')[0]}`); console.log('# buttons:', JSON.stringify(await page.getByRole('button').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') || el.textContent)).catch(() => [])), String(e.stack || '').split('\n').slice(1, 4).join(' | ')); await shot('failed'); }
   const state = await page.evaluate(() => document.documentElement.dataset.starhermit ?? '');
   const ok = started && state === 'running' && problems.length === 0 && reached;
   failed ||= !ok;

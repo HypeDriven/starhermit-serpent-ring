@@ -14,24 +14,32 @@ import * as look from "../js/look.js";
 
 export interface Point { x: number; y: number }
 export interface Thorn { x: number; y: number; r: number }
-export interface Mote { x: number; y: number; bloom?: boolean }
+export interface Mote { x: number; y: number; bloom?: boolean; flee?: boolean }
+export type PowerupKind = "reach" | "turn";
 export interface Serpent {
   id: string; name: string; isBot: boolean; hue: number; alive: boolean; boostOn: boolean;
   x: number; y: number; heading: number; targetHeading: number; trail: Point[]; boostTicksUsed: number; mass: number;
-  score: { motes: number; eliminations: number };
+  score: { motes: number; eliminations: number; boostCatches?: number };
+  powerups?: Partial<Record<PowerupKind, number>>;
+  rimGuardUsed?: boolean;
+  rimGuardRecoverUntil?: number;
+  boss?: boolean; deathCause?: string | null;
 }
 export interface Ruleset {
-  arena: { outer: number; inner: number };
+  arena: { outer: number; inner: number; rimGuardTicks?: number; rimGuardCharges?: number };
   serpent: { bodyRadius: number; turnRate: number; boostTurnRate: number };
   goals: { type: string; value: number }[];
+  motes?: { fleeEvery?: number };
   allowUndo: boolean; timeLimitTicks: number;
-  mechanics: { boost: boolean; thorns: boolean };
+  mechanics: { boost: boolean; thorns: boolean; coil?: boolean };
+  boss?: { mass: number; speedPct: number };
 }
 export interface State {
   tick: number; phase: "active" | "terminal"; terminal: { reason: string } | null; ruleset: Ruleset;
   arena: { outer: number; inner: number; thorns: Thorn[] }; serpents: Serpent[]; motes: Mote[];
+  powerups?: (Point & { kind: PowerupKind; readyTick: number })[];
 }
-export interface GameEvent { type: string; serpent?: string; x: number; y: number; bloom?: boolean }
+export interface GameEvent { type: string; serpent?: string; x: number; y: number; bloom?: boolean; bonus?: number; kind?: PowerupKind; victim?: string; mass?: number; boss?: boolean }
 export interface Theme {
   id: string; name: string;
   sky: number; fog: number; floor: number; floorRing: number; rim: number; rimGlow: number; island: number;
@@ -40,15 +48,22 @@ export interface Theme {
 }
 export interface LessonStep { id: string; text: string; hint: string; check: { type: string; value: number } }
 export interface Item {
-  id: string; kind: "journey" | "learn" | "challenge" | "daily" | "practice"; name: string; brief?: string;
+  id: string; kind: "journey" | "learn" | "challenge" | "daily" | "monthly" | "practice" | "duel"; name: string; brief?: string;
   seed: number; ruleset: Ruleset; theme?: string; chapter?: string; chapterName?: string; index?: number;
   steps?: LessonStep[]; baseName?: string; dayKey?: string; difficulty?: string;
+  friendScore?: number;
+  room?: string; style?: string;
 }
 export interface Difficulty { id: string; name: string; brief: string; ruleset: Record<string, unknown> }
 export interface Round {
   item: Item; state: State; steerDir: number; desiredHeading: number; boostWanted: boolean; over: boolean;
   lesson: { index: number; done: boolean } | null;
+  /** The second seat of a same-device Duel. */
+  p2?: { steerDir: number; desiredHeading: number; boostWanted: boolean };
 }
+export interface Room { id: string; name: string; rivals: number }
+export interface Tactic { id: string; name: string; brief: string; need?: string }
+export interface DuelOutcome { winner: string | null; rows: { id: string; name: string; alive: boolean; total: number }[] }
 export interface BreakdownRow { key: string; label: string; detail?: string; amount: number }
 export interface Result { total: number; goalMet: boolean; peakTrail: number; elapsedTicks: number; breakdown: BreakdownRow[] }
 export interface GoalStatus { goal: unknown; current: number; target: number }
@@ -61,7 +76,7 @@ export interface Look {
 }
 
 interface RulesApi {
-  TICK_RATE: number; HEADING_MAX: number;
+  TICK_RATE: number; HEADING_MAX: number; POWERUP_TICKS: number;
   defaultRuleset(o: Record<string, unknown>): Ruleset;
   seedFromString(s: string): number;
   dailyKey(d?: Date): string;
@@ -72,13 +87,19 @@ interface RulesApi {
 }
 interface ContentApi {
   THEMES: Theme[]; JOURNEY: Item[]; LESSONS: Item[]; CHALLENGES: Item[]; PRACTICE_DIFFICULTIES: Difficulty[];
+  PRACTICE_ROOMS: Room[]; TACTICS: Tactic[]; DUEL: Item;
   themeById(id: string | undefined): Theme;
   dailyContent(key?: string): Item;
+  practiceContent(difficulty: string, room?: string, style?: string): Item | null;
+  monthlyContent(key?: string): Item;
+  monthlyKey(date?: Date): string;
 }
 interface SessionApi {
   createRound(item: Item): Round;
   human(r: Round): Serpent | undefined;
-  aim(r: Round, angle: number): void;
+  aim(r: Round, angle: number, seat?: number): void;
+  seats(r: Round): { serpent: Serpent }[];
+  duelOutcome(r: Round): DuelOutcome;
   undo(r: Round): boolean;
   tick(r: Round): GameEvent[];
   finished(r: Round): boolean;
@@ -87,6 +108,7 @@ interface SessionApi {
 interface ProgressApi {
   emptyDoc(): Doc; normalize(d: unknown): Doc; mergeDocs(a: unknown, b: unknown): Doc; sameDoc(a: unknown, b: unknown): boolean;
   readForeign(text: string): Doc | null; recordResult(doc: Doc, item: Item, res: Result): Rec | null;
+  styleUnlocked(doc: Doc, style: string): boolean;
 }
 interface LookApi { lookFor(tier: string, scale: number): Look; particleCap(l: Look): number }
 

@@ -6,7 +6,7 @@
 // the files, i.e. that `npm run package` ran after the last change. Today's
 // Daily is played by the bot (tools/plan.mjs) and the script written as
 // tests/native/.daily.play at test time (the ring follows the UTC day). STARHERMIT
-// names the runtime (default: the published 1.47.0 Linux runtime under
+// names the runtime (default: the published 1.57.0 Linux runtime under
 // ~/sh/runtime); TSC the TypeScript compiler (default ~/sh/runtime/ts).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -19,7 +19,7 @@ import { dailyScript } from '../tools/gen-plays.mjs';
 import { dailyContent } from '../js/content.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const fallback = join(homedir(), 'sh/runtime/1.55.0/starhermit-1.55.0-linux-x86_64/starhermit');
+const fallback = join(homedir(), 'sh/runtime/1.57.0/starhermit-1.57.0-linux-x86_64/starhermit');
 const exe = process.env.STARHERMIT || (existsSync(fallback) ? fallback : null);
 const tsc = process.env.TSC || join(homedir(), 'sh/runtime/ts/node_modules/.bin/tsc');
 let failed = 0;
@@ -55,7 +55,9 @@ writeFileSync(join(root, 'tests', 'native', '.daily.play'), dailyScript(dailyCon
 const only = process.argv.slice(2);
 for (const f of readdirSync(join(root, 'tests', 'native')).filter((n) => n.endsWith('.play') && (!only.length || only.some((o) => n.includes(o)))).sort()) {
   try {
-    execFileSync(exe, ['.', '--render-check', '--no-motion-blur', '--guest', '--script', `tests/native/${f}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    // A `# launch --param key=value` header line gives the run its launch parameters.
+    const launch = (readFileSync(join(root, 'tests', 'native', f), 'utf8').match(/^# launch (.+)$/m)?.[1] ?? '').split(/\s+/).filter(Boolean);
+    execFileSync(exe, ['.', '--render-check', '--no-motion-blur', '--guest', ...launch, '--script', `tests/native/${f}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     console.log(`ok - ${f}`);
   } catch (e) { fail(f, e); }
 }

@@ -6,7 +6,7 @@ save land-title
 touch =Challenge
 until 300 Ember Sprint
 frames 5
-touch Ember Sprint —
+touch =Ember Sprint
 until 300 · length
 hold KeyA
 frames 1

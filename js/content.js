@@ -138,7 +138,7 @@ function stage(ch, idx, def) {
 export const JOURNEY = [
   // ---- Chapter 1: First Sprouts — steering, gathering, first rivals ----
   stage(1, 1, { name: 'First Light', brief: 'Grow to 9 m. No rivals, no thorns — just you and the motes.', bots: 0, boost: false, goals: [{ type: 'reach-length', value: 90 }], par: { ticks: 1500 }, expected: 60, tutorial: ['steer'] }),
-  stage(1, 2, { name: 'Sweet Pollen', brief: 'Gather motes to reach 12 m.', bots: 0, boost: false, goals: [{ type: 'reach-length', value: 120 }], motes: 280, par: { ticks: 1700 }, expected: 70, tutorial: ['collect'] }),
+  stage(1, 2, { name: 'Sweet Pollen', brief: 'Gather motes to reach 12 m.', bots: 1, boost: false, goals: [{ type: 'reach-length', value: 120 }], motes: 280, par: { ticks: 1700 }, expected: 70, tutorial: ['collect'] }),
   stage(1, 3, { name: 'Shed to Speed', brief: 'Boost is yours now. Reach 13 m — boosting spends length, so spend it well.', bots: 0, goals: [{ type: 'reach-length', value: 130 }], par: { ticks: 1600 }, expected: 70, tutorial: ['boost'] }),
   stage(1, 4, { name: 'One Shy Rival', brief: 'Reed drifts the ring. Outgrow it: reach 15 m first.', bots: 1, skill: 0, goals: [{ type: 'reach-length', value: 150 }], par: { ticks: 2100 }, expected: 90 }),
   stage(1, 5, { name: 'Twin Reeds', brief: 'Two rivals graze the garden. Reach 16 m before they do.', bots: 2, skill: 0, goals: [{ type: 'reach-length', value: 160 }], par: { ticks: 2300 }, expected: 100 }),
@@ -292,6 +292,40 @@ export function lessonById(id) {
 
 export const CHALLENGES = [
   {
+    id: 'ch-runaway-motes', version: CONTENT_VERSION, kind: 'challenge',
+    name: 'Runaway Motes', theme: 'night-garden',
+    brief: 'Ringed motes flee from you. Catch them while boosting for double mote points.',
+    seed: seedFromString('challenge:runaway-motes:7'),
+    ruleset: defaultRuleset({
+      id: 'ch-runaway-motes', bots: { count: 0 },
+      goals: [{ type: 'score', value: 1300 }], winBy: 'score', timeLimitTicks: 80 * TICK_RATE,
+      serpent: { startingMass: 30 },
+      motes: { target: 310, fleeEvery: 6 }, arena: { outer: 10000, inner: 2000 },
+    }),
+    expectedSeconds: 85, ranked: true,
+  },
+  {
+    id: 'ch-powerup-grove', version: CONTENT_VERSION, kind: 'challenge',
+    name: 'Powerup Grove', theme: 'golden-hollow',
+    brief: 'Catch motes from farther away with blue crosses. Turn tighter with amber chevrons.',
+    seed: seedFromString('challenge:powerup-grove'),
+    ruleset: defaultRuleset({
+      id: 'ch-powerup-grove', bots: { count: 2, skill: SKILLS[0] },
+      goals: [{ type: 'score', value: 1900 }], winBy: 'score', timeLimitTicks: 60 * TICK_RATE,
+      arena: { outer: 13200, inner: 1800, rimGuardTicks: 15 * TICK_RATE,
+        rimGuardRecoverySteps: 24, rimGuardSteerTicks: 21, rimGuardPowerTicks: 6 * TICK_RATE },
+      motes: { target: 350 },
+      serpent: { baseSpeed: 38 }, scoring: { survival: 8 },
+      powerups: [
+        { kind: 'reach', x: 7500, y: 1200 },
+        { kind: 'turn', x: 7500, y: 2500 },
+        { kind: 'reach', x: -7500, y: -1200 },
+        { kind: 'turn', x: -7500, y: -2500 },
+      ],
+    }),
+    expectedSeconds: 65, ranked: true,
+  },
+  {
     id: 'ch-ember-sprint', version: CONTENT_VERSION, kind: 'challenge',
     name: 'Ember Sprint', theme: 'ember-thicket',
     brief: 'Reach 13 m in 45 seconds. Speed target — waste nothing.',
@@ -364,6 +398,36 @@ export const CHALLENGES = [
     }),
     expectedSeconds: 240, ranked: true,
   },
+  {
+    id: 'ch-coil-clash', version: CONTENT_VERSION, kind: 'challenge',
+    name: 'Coil Clash', theme: 'frost-reeds',
+    brief: 'Loop your body around a smaller rival to coil it and take its mass. Coil two.',
+    seed: seedFromString('challenge:coil-clash'),
+    ruleset: defaultRuleset({
+      id: 'ch-coil-clash',
+      bots: { count: 3, startingMass: 0, speedPct: 70, skill: { sense: 3800, avoid: 1200, reaction: 9, aggression: 8 } },
+      goals: [{ type: 'eliminate', value: 2 }], winBy: 'goal', timeLimitTicks: 100 * TICK_RATE,
+      serpent: { startingMass: 220 },
+      arena: { outer: 11500, inner: 2500 }, mechanics: { boost: true, thorns: false, coil: true },
+      motes: { target: 260 },
+    }),
+    expectedSeconds: 70, ranked: true,
+  },
+  {
+    id: 'ch-warden', version: CONTENT_VERSION, kind: 'challenge',
+    name: 'Warden Ring', theme: 'night-garden',
+    brief: 'A giant Warden patrols the ring. Loop your body around it to topple it and spill its motes.',
+    seed: seedFromString('challenge:warden'),
+    ruleset: defaultRuleset({
+      id: 'ch-warden', bots: { count: 2, skill: { sense: 3800, avoid: 1300, reaction: 8, aggression: 8 } },
+      goals: [{ type: 'eliminate', value: 1 }], winBy: 'goal', timeLimitTicks: 110 * TICK_RATE,
+      serpent: { startingMass: 200 },
+      boss: { mass: 0, speedPct: 55 },
+      arena: { outer: 11500, inner: 2500 }, mechanics: { boost: true, thorns: false, coil: true },
+      motes: { target: 150 },
+    }),
+    expectedSeconds: 80, ranked: true,
+  },
 ];
 
 export function challengeById(id) {
@@ -403,6 +467,53 @@ export const PRACTICE_DIFFICULTIES = [
     },
   },
 ];
+
+/** How crowded a Practice room is: rivals in the ring before the run ('classic' keeps the difficulty's own count). */
+export const PRACTICE_ROOMS = [
+  { id: 'quiet', name: 'Quiet room', rivals: 2 },
+  { id: 'classic', name: 'Classic room', rivals: 0 },
+  { id: 'crowded', name: 'Crowded room', rivals: 9 },
+];
+
+/** Tactic styles: visible trade-offs for Practice, earned by clearing rounds (see styleUnlocked). */
+export const TACTICS = [
+  { id: 'standard', name: 'Standard', brief: 'Balanced handling.', serpent: {} },
+  { id: 'hunter', name: 'Hunter', brief: 'Faster boost, but boosting costs more mass and needs 30.',
+    serpent: { boostNum: 19, minBoostMass: 30, boostDrainInterval: 5 }, need: 'Clear 1 Journey stage.' },
+  { id: 'baiter', name: 'Baiter', brief: 'Reach farther for motes, but glide slower.',
+    serpent: { eatRadius: 560, baseSpeed: 40 }, need: 'Clear 1 Challenge.' },
+  { id: 'builder', name: 'Builder', brief: 'A longer body for the same mass, but boost drains faster.',
+    serpent: { massPerTrail: 1.5, boostDrainInterval: 4 }, need: 'Clear 3 Journey stages.' },
+];
+
+export function practiceId(difficulty, room = 'classic', style = 'standard') {
+  return 'practice-' + difficulty + (room !== 'classic' ? '-' + room : '') + (style !== 'standard' ? '-' + style : '');
+}
+
+export function practiceContent(difficulty, room = 'classic', style = 'standard') {
+  // A full id ('standard-quiet-hunter') is read back into its parts.
+  const parts = String(difficulty).split('-');
+  if (parts.length > 1) {
+    difficulty = parts[0];
+    for (const word of parts.slice(1)) {
+      if (PRACTICE_ROOMS.some((r) => r.id === word)) room = word;
+      else if (TACTICS.some((t) => t.id === word)) style = word;
+      else return null;
+    }
+  }
+  const d = PRACTICE_DIFFICULTIES.find((item) => item.id === difficulty);
+  const rm = PRACTICE_ROOMS.find((r) => r.id === room);
+  const tc = TACTICS.find((t) => t.id === style);
+  if (!d || !rm || !tc) return null;
+  const id = practiceId(d.id, rm.id, tc.id);
+  const bots = rm.rivals ? { ...d.ruleset.bots, count: rm.rivals } : d.ruleset.bots;
+  return {
+    id, kind: 'practice', name: 'Practice — ' + d.name, difficulty: d.name,
+    brief: d.brief, seed: seedFromString('practice:' + d.id + (rm.id !== 'classic' ? ':' + rm.id : '')),
+    room: rm.id, style: tc.id,
+    ruleset: defaultRuleset({ id, ...d.ruleset, bots, serpent: { ...(d.ruleset.serpent || {}), ...tc.serpent } }),
+  };
+}
 
 /* ------------------------------------------------------------------ *
  *  Daily challenge — one shared seed and ruleset per UTC day.
@@ -450,6 +561,30 @@ export function dailyContent(key = dailyKey()) {
   };
 }
 
+const MONTH_KEY = /^\d{4}-(?:0[1-9]|1[0-2])$/;
+
+export function monthlyKey(date = new Date()) {
+  return date.toISOString().slice(0, 7);
+}
+
+export function monthlyContent(key = monthlyKey()) {
+  if (!MONTH_KEY.test(key)) throw new RangeError('Invalid UTC month');
+  const id = 'monthly-' + key;
+  const cheapBoost = Number(key.slice(-2)) % 2 === 0;
+  const timeLimitTicks = 75 * TICK_RATE;
+  const ruleset = defaultRuleset({
+    id, timeLimitTicks, bots: { count: 2 }, arena: { inner: 2000 },
+    goals: [{ type: 'score', value: 1400 }], winBy: 'score',
+    ...(cheapBoost ? { serpent: { boostDrainInterval: 12 } } : { scoring: { mote: 20 } }),
+  });
+  return {
+    id, version: CONTENT_VERSION, kind: 'monthly', name: 'Monthly Challenge', dayKey: key,
+    brief: cheapBoost ? 'Boost drains mass half as fast.' : 'Motes award double points.',
+    seed: seedFromString(id), ruleset, theme: cheapBoost ? 'night-garden' : 'golden-hollow',
+    expectedSeconds: 75, ranked: false,
+  };
+}
+
 /* ------------------------------------------------------------------ *
  *  Achievements — small static set; stable keys; idempotent unlocks.
  * ------------------------------------------------------------------ */
@@ -466,6 +601,28 @@ export const ACHIEVEMENTS = [
  *  Content registry + offline validators
  * ------------------------------------------------------------------ */
 
+/** The same-device Duel: two people steer in one ring (not scored, not ranked, no rivals). */
+export const DUEL = {
+  id: 'duel', version: CONTENT_VERSION, kind: 'duel',
+  name: 'Duel', theme: 'ember-thicket',
+  brief: 'Two players, one ring. Outlast your opponent or out-score them in 75 seconds.',
+  seed: seedFromString('duel:1'),
+  ruleset: defaultRuleset({
+    id: 'duel', bots: { count: 0 },
+    goals: [{ type: 'survive', value: 999999 }], winBy: 'last-standing', timeLimitTicks: 75 * TICK_RATE,
+    serpent: { startingMass: 30 },
+    arena: { outer: 11000, inner: 3000, thornCount: 3 }, mechanics: { boost: true, thorns: true },
+    motes: { target: 300 },
+  }),
+  expectedSeconds: 75, ranked: false,
+};
+
+/* Gentle starts: lessons, the first ten Journey stages and Calm practice carry the one-time rim guard
+ * (the Powerup Grove's): the first three touches of the rim in the first two minutes turn the serpent back. */
+const GENTLE_GUARD = { rimGuardCharges: 3, rimGuardTicks: 120 * TICK_RATE, rimGuardRecoverySteps: 24, rimGuardSteerTicks: 21, rimGuardPowerTicks: 0 };
+for (const item of [...LESSONS, ...JOURNEY.slice(0, 10)]) Object.assign(item.ruleset.arena, GENTLE_GUARD);
+Object.assign(PRACTICE_DIFFICULTIES[0].ruleset.arena, GENTLE_GUARD);
+
 export function allContent() {
   return [
     ...LESSONS,
@@ -475,7 +632,13 @@ export function allContent() {
 }
 
 export function contentById(id) {
+  if (id.startsWith('practice-')) return practiceContent(id.slice(9));
   if (id.startsWith('daily-')) return dailyContent(id.replace('daily-', ''));
+  if (id.startsWith('monthly-')) {
+    const key = id.slice(8);
+    return MONTH_KEY.test(key) ? monthlyContent(key) : null;
+  }
+  if (id === DUEL.id) return DUEL;
   return allContent().find((c) => c.id === id) || null;
 }
 

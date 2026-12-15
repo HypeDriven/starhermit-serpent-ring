@@ -1,0 +1,18 @@
+# viewport 844x390@1
+ready
+until 420 Steer, gather light
+click =Challenge
+until 240 Runaway Motes
+click =Runaway Motes
+until 40 · length
+hold Space
+until 75 Boost catch +10
+expect Boost catches 1
+save runaway-boost
+release Space
+frames 8
+save runaway-motes
+key Escape 1
+until 180 =Resume
+click =Resume
+until 80 · length

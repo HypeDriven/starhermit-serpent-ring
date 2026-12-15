@@ -1,0 +1,74 @@
+# viewport 1280x720@1
+ready
+until 600 Steer, gather light
+save a-title
+click =Journey
+until 300 First Sprouts
+save b-journey
+click 1. First Light
+until 300 · length
+save c-start
+drag 800 317 810 317 5
+save d-1
+drag 810 317 760 437 30
+drag 760 437 640 487 30
+drag 640 487 520 437 30
+drag 520 437 470 317 30
+drag 470 317 520 197 30
+drag 520 197 640 147 30
+drag 640 147 760 197 30
+drag 760 197 810 317 30
+save m0
+drag 810 317 760 437 30
+drag 760 437 640 487 30
+drag 640 487 520 437 30
+drag 520 437 470 317 30
+drag 470 317 520 197 30
+drag 520 197 640 147 30
+drag 640 147 760 197 30
+drag 760 197 810 317 30
+save m1
+repeat 2500 until Leave to title
+  drag 810 317 760 437 30
+  drag 760 437 640 487 30
+  drag 640 487 520 437 30
+  drag 520 437 470 317 30
+  drag 470 317 520 197 30
+  drag 520 197 640 147 30
+  drag 640 147 760 197 30
+  drag 760 197 810 317 30
+end
+save e-win
+frames 30
+save e-win2
+click =Leave to title
+until 300 Journey
+click =Journey
+until 300 Sweet Pollen
+save f-stages
+click 2. Sweet Pollen
+until 300 · length
+save g-s2
+drag 810 317 760 437 30
+drag 760 437 640 487 30
+drag 640 487 520 437 30
+drag 520 437 470 317 30
+drag 470 317 520 197 30
+drag 520 197 640 147 30
+drag 640 147 760 197 30
+drag 760 197 810 317 30
+save h-s2lap
+drag 810 317 1270 317 40
+frames 30
+save i-dying
+repeat 900 until Play again
+  frames 10
+end
+save j-loss
+frames 60
+save k-loss2
+click =Play again
+until 300 · length
+save l-retry
+frames 120
+save m-retry2

@@ -1,0 +1,28 @@
+# viewport 390x844@2
+until 600 Steer, gather light
+frames 120
+save a-title
+touch =Journey
+until 300 First Sprouts
+save b-journey
+touch 1. First Light
+until 300 · length
+save c-start
+swipe 50% 40% 80% 60% 20
+frames 60
+save d-steer1
+swipe 80% 60% 50% 80% 20
+frames 60
+save e-steer2
+hold KeyW
+frames 60
+save f-boost
+release KeyW
+swipe 50% 80% 20% 60% 20
+frames 120
+save g-steer3
+swipe 20% 60% 50% 40% 20
+frames 400
+save h-later
+frames 1500
+save i-end

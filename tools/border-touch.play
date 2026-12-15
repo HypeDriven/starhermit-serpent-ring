@@ -1,0 +1,75 @@
+# viewport 844x390@3
+# Practice Calm. Brief taps steer without holding boost while Bramble approaches the outer rim.
+# Capture the lower-right arc before and after the collision for comparison with the archive.
+until 600 Steer, gather light
+frames 12
+touch =Play
+until 300 Choose a mode
+touch =Practice
+until 300 Practice — choose a difficulty
+touch Calm — Two gentle rivals
+until 300 · length
+quick-touch 148.537 123.960
+frames 23
+quick-touch 143.471 125.577
+frames 23
+quick-touch 134.641 129.136
+frames 23
+quick-touch 124.479 134.535
+frames 23
+quick-touch 113.396 142.344
+frames 23
+quick-touch 102.583 152.539
+frames 23
+quick-touch 93.908 163.476
+frames 23
+quick-touch 86.423 176.363
+frames 23
+quick-touch 81.078 189.771
+frames 23
+quick-touch 77.578 204.698
+frames 23
+quick-touch 76.403 219.175
+frames 23
+quick-touch 77.372 233.911
+frames 23
+quick-touch 80.649 248.839
+frames 23
+quick-touch 86.067 262.894
+frames 23
+quick-touch 93.523 275.958
+frames 23
+quick-touch 102.711 287.601
+frames 23
+quick-touch 113.892 298.056
+frames 23
+quick-touch 125.851 306.284
+frames 23
+quick-touch 139.153 312.805
+frames 23
+quick-touch 153.867 317.428
+frames 23
+quick-touch 168.058 319.651
+frames 23
+quick-touch 183.705 319.733
+frames 23
+quick-touch 198.461 317.536
+frames 23
+quick-touch 212.823 313.131
+frames 23
+quick-touch 226.230 306.700
+frames 23
+quick-touch 238.107 298.691
+frames 23
+quick-touch 249.070 288.696
+frames 23
+quick-touch 258.513 277.074
+frames 23
+quick-touch 266.208 263.983
+frames 16
+save wall-before
+frames 6
+save wall-after
+frames 14
+save wall-settled
+expect · length

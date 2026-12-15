@@ -19,6 +19,7 @@ export function createRound(item) {
     ruleset: item.ruleset,
     modeId: item.id,
     contentVersion: CONTENT_VERSION,
+    ...(item.kind === 'duel' ? { players: [{ id: 'p1', name: 'Player 1', isBot: false }, { id: 'p2', name: 'Player 2', isBot: false }] } : {}),
   });
   const me = state.serpents.find((s) => !s.isBot);
   const cur = {
@@ -27,6 +28,10 @@ export function createRound(item) {
     boostWanted: false, over: false,
     lesson: null,
   };
+  if (item.kind === 'duel') {
+    const second = state.serpents[1];
+    cur.p2 = { steerDir: 0, desiredHeading: second.targetHeading, boostWanted: false };
+  }
   if (item.kind === 'learn' && Array.isArray(item.steps) && item.steps.length) {
     cur.lesson = { index: 0, done: false };
     resetLessonStep(cur, me);
@@ -36,28 +41,38 @@ export function createRound(item) {
 
 export function human(cur) { return cur && cur.state.serpents.find((s) => !s.isBot); }
 
-export function pushSteer(cur) {
-  const me = human(cur);
+/** Every human seat of a round: one, or two in a same-device Duel (input in the round, then in `p2`). */
+export function seats(cur) {
+  const people = cur.state.serpents.filter((s) => !s.isBot);
+  return people.map((serpent, i) => ({ serpent, input: i === 0 ? cur : cur.p2 })).filter((seat) => seat.input);
+}
+
+function pushSteerFor(cur, me, input) {
   if (!me || !me.alive) return;
-  const h = ((Math.round(cur.desiredHeading) % rules.HEADING_MAX) + rules.HEADING_MAX) % rules.HEADING_MAX;
+  const h = ((Math.round(input.desiredHeading) % rules.HEADING_MAX) + rules.HEADING_MAX) % rules.HEADING_MAX;
   if (h !== me.targetHeading) rules.applyCommand(cur.state, rules.makeCommand(me.id, 'steer', { heading: h }));
 }
 
-export function pushBoost(cur) {
-  const me = human(cur);
+function pushBoostFor(cur, me, input) {
   if (!me) return;
-  if (cur.boostWanted === me.boostOn) return;
+  if (input.boostWanted === me.boostOn) return;
   // Only send a boost request the rules will accept: holding the key with too
   // little mass would otherwise queue a rejected command every single tick and
   // inflate the invalid-action tie-breaker.
-  if (cur.boostWanted && !rules.getLegalActions(cur.state, me.id).boost.valid) return;
-  rules.applyCommand(cur.state, rules.makeCommand(me.id, 'boost', { on: cur.boostWanted }));
+  if (input.boostWanted && !rules.getLegalActions(cur.state, me.id).boost.valid) return;
+  rules.applyCommand(cur.state, rules.makeCommand(me.id, 'boost', { on: input.boostWanted }));
 }
 
+export function pushSteer(cur) { pushSteerFor(cur, human(cur), cur); }
+
+export function pushBoost(cur) { pushBoostFor(cur, human(cur), cur); }
+
 /** Pointer steering: aim at an angle (radians, y up) about the arena centre. */
-export function aim(cur, angle) {
-  cur.desiredHeading = rules.angleToHeading(angle);
-  pushSteer(cur);
+export function aim(cur, angle, seat = 0) {
+  const target = seats(cur)[seat];
+  if (!target) return;
+  target.input.desiredHeading = rules.angleToHeading(angle);
+  pushSteerFor(cur, target.serpent, target.input);
 }
 
 /** Undo where the ruleset permits it (Practice); false elsewhere. */
@@ -71,16 +86,40 @@ export function undo(cur) {
 /** One rules tick with the current input; returns the tick's events. */
 export function tick(cur) {
   const me = human(cur);
-  if (cur.steerDir !== 0) {
-    const sp = cur.state.ruleset.serpent;
-    const rate = me && me.boostOn ? sp.boostTurnRate : sp.turnRate;
-    cur.desiredHeading = (cur.desiredHeading + cur.steerDir * rate + rules.HEADING_MAX) % rules.HEADING_MAX;
-    pushSteer(cur);
+  const seated = seats(cur);
+  for (const { serpent, input } of seated) {
+    if (input.steerDir !== 0) {
+      const sp = cur.state.ruleset.serpent;
+      const rate = serpent.boostOn ? sp.boostTurnRate : sp.turnRate;
+      input.desiredHeading = (input.desiredHeading + input.steerDir * rate + rules.HEADING_MAX) % rules.HEADING_MAX;
+      pushSteerFor(cur, serpent, input);
+    }
+    pushBoostFor(cur, serpent, input);
   }
-  pushBoost(cur);
   const events = rules.step(cur.state);
+  for (const { serpent, input } of seated) {
+    if (events.some(event => event.type === 'rim-guard' && event.serpent === serpent.id)) {
+      input.desiredHeading = serpent.targetHeading;
+    }
+  }
   lessonTick(cur, events);
   return events;
+}
+
+/**
+ * The Duel's outcome: the serpent still alive wins; with both alive (time up)
+ * or both down, the higher total wins; equal totals are a draw.
+ */
+export function duelOutcome(cur) {
+  const rs = cur.state.ruleset;
+  const rows = seats(cur).map(({ serpent }) => ({ id: serpent.id, name: serpent.name, alive: serpent.alive, total: rules.totalScore(rs, serpent) }));
+  const [a, b] = rows;
+  let winner = null;
+  if (a && b) {
+    if (a.alive !== b.alive) winner = a.alive ? a.id : b.id;
+    else if (a.total !== b.total) winner = a.total > b.total ? a.id : b.id;
+  }
+  return { winner, rows };
 }
 
 /** The round is over: the rules ended it, or every lesson step is done. */

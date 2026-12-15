@@ -1,0 +1,57 @@
+# viewport 1280x720@1
+ready
+until 600 Steer, gather light
+save a-title
+click =Journey
+until 300 First Sprouts
+save b-journey
+click 1. First Light
+until 300 · length
+save c-start
+drag 640 317 810 317 20
+save d-1
+drag 810 317 760 437 30
+drag 760 437 640 487 30
+drag 640 487 520 437 30
+drag 520 437 470 317 30
+drag 470 317 520 197 30
+drag 520 197 640 147 30
+drag 640 147 760 197 30
+drag 760 197 810 317 30
+save m0
+drag 810 317 760 437 30
+drag 760 437 640 487 30
+drag 640 487 520 437 30
+drag 520 437 470 317 30
+drag 470 317 520 197 30
+drag 520 197 640 147 30
+drag 640 147 760 197 30
+drag 760 197 810 317 30
+save m1
+drag 810 317 760 437 30
+drag 760 437 640 487 30
+drag 640 487 520 437 30
+drag 520 437 470 317 30
+drag 470 317 520 197 30
+drag 520 197 640 147 30
+drag 640 147 760 197 30
+drag 760 197 810 317 30
+save m2
+repeat 2500 until Play again
+  drag 810 317 760 437 30
+  drag 760 437 640 487 30
+  drag 640 487 520 437 30
+  drag 520 437 470 317 30
+  drag 470 317 520 197 30
+  drag 520 197 640 147 30
+  drag 640 147 760 197 30
+  drag 760 197 810 317 30
+end
+save e-end
+frames 60
+save f-end2
+click =Play again
+until 300 · length
+save g-retry
+frames 120
+save h-retry2

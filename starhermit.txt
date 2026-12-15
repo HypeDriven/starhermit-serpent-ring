@@ -12,10 +12,11 @@ cover=cover.jpg
 launch=index.html
 engine.api=1
 engine.entry=native/main.ts
-engine.version=1.55.0
-engine.minor=55
+engine.version=1.57.0
+engine.minor=57
 engine.pipelines=async
 engine.capabilities=platform,storage,clipboard
+engine.param.friend=
 engine.ray_tracing=auto
 engine.textures.compress=bc
 
@@ -26,6 +27,9 @@ control.steer_left=ArrowLeft+KeyA | Steer left
 control.steer_right=ArrowRight+KeyD | Steer right
 control.boost=Space+ArrowUp+KeyW | Boost (hold)
 control.undo=KeyU | Undo (practice)
+control.p2_left=KeyJ | Duel player 2 left
+control.p2_right=KeyL | Duel player 2 right
+control.p2_boost=KeyI | Duel player 2 boost (hold)
 control.pause=Escape+KeyP | Pause / resume
 
 # Gamepad defaults: the D-pad or left stick steers, A or the right trigger

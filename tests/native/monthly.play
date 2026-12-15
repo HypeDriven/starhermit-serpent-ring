@@ -1,0 +1,17 @@
+# viewport 844x390@1
+ready
+until 420 Steer, gather light
+click =Challenge
+until 120 =Monthly Challenge
+click =Monthly Challenge
+until 100 Goal
+expect Monthly Challenge
+save monthly-playing
+hold Space
+frames 30
+release Space
+until 600 =Play again
+expect Total
+click =Copy score challenge
+until 90 Score challenge link copied.
+save monthly-results

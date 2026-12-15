@@ -1,0 +1,14 @@
+# viewport 390x844@2
+until 600 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Practice
+until 300 Room
+touch Gentle
+until 300 · length
+save d-start
+repeat 3000 until Play again
+  swipe 195 350 380 350 20
+  swipe 380 350 385 350 20
+end
+save d-result

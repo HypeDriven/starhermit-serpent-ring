@@ -1,0 +1,200 @@
+# viewport 390x844@2
+until 600 Steer, gather light
+frames 60
+save a-title
+touch =Play
+until 300 Choose a mode
+touch =Learn
+until 300 Learn
+touch Lesson 1 — Steering
+until 300 Step 1
+save l1-start
+repeat 9000 until Lesson complete!
+  swipe 195 350 178 348 17
+  swipe 178 348 161 344 17
+  swipe 161 344 145 337 17
+  swipe 145 337 131 327 17
+  swipe 131 327 118 314 17
+  swipe 118 314 108 300 17
+  swipe 108 300 101 284 17
+  swipe 101 284 97 267 17
+  swipe 97 267 95 250 17
+  swipe 95 250 97 233 17
+  swipe 97 233 101 216 17
+  swipe 101 216 108 200 17
+  swipe 108 200 118 186 17
+  swipe 118 186 131 173 17
+  swipe 131 173 145 163 17
+  swipe 145 163 161 156 17
+  swipe 161 156 178 152 17
+  swipe 178 152 195 150 17
+  swipe 195 150 212 152 17
+  swipe 212 152 229 156 17
+  swipe 229 156 245 163 17
+  swipe 245 163 259 173 17
+  swipe 259 173 272 186 17
+  swipe 272 186 282 200 17
+  swipe 282 200 289 216 17
+  swipe 289 216 293 233 17
+  swipe 293 233 295 250 17
+  swipe 295 250 293 267 17
+  swipe 293 267 289 284 17
+  swipe 289 284 282 300 17
+  swipe 282 300 272 314 17
+  swipe 272 314 259 327 17
+  swipe 259 327 245 337 17
+  swipe 245 337 229 344 17
+  swipe 229 344 212 348 17
+  swipe 212 348 195 350 17
+  save l1-mid
+end
+save l1-done
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Journey
+until 300 First Sprouts
+touch 1. First Light
+until 300 · length
+save j1-start
+repeat 4000 until Play again
+  swipe 195 350 178 348 17
+  swipe 178 348 161 344 17
+  swipe 161 344 145 337 17
+  swipe 145 337 131 327 17
+  swipe 131 327 118 314 17
+  swipe 118 314 108 300 17
+  swipe 108 300 101 284 17
+  swipe 101 284 97 267 17
+  swipe 97 267 95 250 17
+  swipe 95 250 97 233 17
+  swipe 97 233 101 216 17
+  swipe 101 216 108 200 17
+  swipe 108 200 118 186 17
+  swipe 118 186 131 173 17
+  swipe 131 173 145 163 17
+  swipe 145 163 161 156 17
+  swipe 161 156 178 152 17
+  swipe 178 152 195 150 17
+  swipe 195 150 212 152 17
+  swipe 212 152 229 156 17
+  swipe 229 156 245 163 17
+  swipe 245 163 259 173 17
+  swipe 259 173 272 186 17
+  swipe 272 186 282 200 17
+  swipe 282 200 289 216 17
+  swipe 289 216 293 233 17
+  swipe 293 233 295 250 17
+  swipe 295 250 293 267 17
+  swipe 293 267 289 284 17
+  swipe 289 284 282 300 17
+  swipe 282 300 272 314 17
+  swipe 272 314 259 327 17
+  swipe 259 327 245 337 17
+  swipe 245 337 229 344 17
+  swipe 229 344 212 348 17
+  swipe 212 348 195 350 17
+  save j1-mid
+end
+save j1-result
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Journey
+until 300 First Sprouts
+touch 2. Sweet Pollen
+until 300 · length
+save j2-start
+repeat 4000 until Play again
+  swipe 195 350 178 348 17
+  swipe 178 348 161 344 17
+  swipe 161 344 145 337 17
+  swipe 145 337 131 327 17
+  swipe 131 327 118 314 17
+  swipe 118 314 108 300 17
+  swipe 108 300 101 284 17
+  swipe 101 284 97 267 17
+  swipe 97 267 95 250 17
+  swipe 95 250 97 233 17
+  swipe 97 233 101 216 17
+  swipe 101 216 108 200 17
+  swipe 108 200 118 186 17
+  swipe 118 186 131 173 17
+  swipe 131 173 145 163 17
+  swipe 145 163 161 156 17
+  swipe 161 156 178 152 17
+  swipe 178 152 195 150 17
+  swipe 195 150 212 152 17
+  swipe 212 152 229 156 17
+  swipe 229 156 245 163 17
+  swipe 245 163 259 173 17
+  swipe 259 173 272 186 17
+  swipe 272 186 282 200 17
+  swipe 282 200 289 216 17
+  swipe 289 216 293 233 17
+  swipe 293 233 295 250 17
+  swipe 295 250 293 267 17
+  swipe 293 267 289 284 17
+  swipe 289 284 282 300 17
+  swipe 282 300 272 314 17
+  swipe 272 314 259 327 17
+  swipe 259 327 245 337 17
+  swipe 245 337 229 344 17
+  swipe 229 344 212 348 17
+  swipe 212 348 195 350 17
+  save j2-mid
+end
+save j2-result
+touch =Leave to title
+until 300 Steer, gather light
+touch =Play
+until 300 Choose a mode
+touch =Journey
+until 300 First Sprouts
+touch 3. Shed to Speed
+until 300 · length
+save j3-start
+repeat 4000 until Play again
+  swipe 195 350 178 348 17
+  swipe 178 348 161 344 17
+  swipe 161 344 145 337 17
+  swipe 145 337 131 327 17
+  swipe 131 327 118 314 17
+  swipe 118 314 108 300 17
+  swipe 108 300 101 284 17
+  swipe 101 284 97 267 17
+  swipe 97 267 95 250 17
+  swipe 95 250 97 233 17
+  swipe 97 233 101 216 17
+  swipe 101 216 108 200 17
+  swipe 108 200 118 186 17
+  swipe 118 186 131 173 17
+  swipe 131 173 145 163 17
+  swipe 145 163 161 156 17
+  swipe 161 156 178 152 17
+  swipe 178 152 195 150 17
+  swipe 195 150 212 152 17
+  swipe 212 152 229 156 17
+  swipe 229 156 245 163 17
+  swipe 245 163 259 173 17
+  swipe 259 173 272 186 17
+  swipe 272 186 282 200 17
+  swipe 282 200 289 216 17
+  swipe 289 216 293 233 17
+  swipe 293 233 295 250 17
+  swipe 295 250 293 267 17
+  swipe 293 267 289 284 17
+  swipe 289 284 282 300 17
+  swipe 282 300 272 314 17
+  swipe 272 314 259 327 17
+  swipe 259 327 245 337 17
+  swipe 245 337 229 344 17
+  swipe 229 344 212 348 17
+  swipe 212 348 195 350 17
+  save j3-mid
+end
+save j3-result
+touch =Leave to title
+until 300 Steer, gather light

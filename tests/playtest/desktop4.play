@@ -1,0 +1,154 @@
+# viewport 1440x900@1
+ready
+until 600 Steer, gather light
+save a-title
+click =Journey
+until 300 First Sprouts
+click 1. First Light
+until 300 · length
+save j1-start
+repeat 2400 until Play again
+hold KeyD
+frames 14
+release KeyD
+frames 8
+hold KeyA
+frames 14
+release KeyA
+frames 8
+end
+save j1-end
+click =Leave to title
+until 300 Steer, gather light
+click =Journey
+until 300 First Sprouts
+click 2. Sweet Pollen
+until 300 · length
+save j2-start
+repeat 2400 until Play again
+hold KeyD
+frames 14
+release KeyD
+frames 8
+hold KeyA
+frames 14
+release KeyA
+frames 8
+end
+save j2-end
+click =Leave to title
+until 300 Steer, gather light
+click =Journey
+until 300 First Sprouts
+click 3. Shed to Speed
+until 300 · length
+save j3-start
+repeat 2400 until Play again
+hold Space
+frames 20
+release Space
+frames 10
+hold KeyD
+frames 14
+release KeyD
+frames 8
+hold KeyA
+frames 14
+release KeyA
+frames 8
+end
+save j3-end
+click =Leave to title
+until 300 Steer, gather light
+click =Journey
+until 300 First Sprouts
+click 4. One Shy Rival
+until 300 · length
+save j4-start
+repeat 2400 until Play again
+hold KeyD
+frames 12
+release KeyD
+frames 8
+hold KeyA
+frames 12
+release KeyA
+frames 8
+end
+save j4-end
+click =Leave to title
+until 300 Steer, gather light
+click =Play
+until 120 =Practice
+click =Practice
+until 60 Room — how crowded the ring is
+click =○ Quiet room · 2 rivals
+until 20 ● Quiet room · 2 rivals
+save p-room
+click Fierce —
+until 120 · length
+save p-start
+repeat 2400 until Play again
+hold KeyD
+frames 12
+release KeyD
+hold KeyA
+frames 12
+release KeyA
+frames 12
+end
+save p-end
+click =Leave to title
+until 300 Steer, gather light
+click =Challenge
+until 240 Coil Clash
+click =Coil Clash
+until 60 Loop your body around a smaller rival to coil it.
+save c-brief
+until 120 · length
+save c-start
+hold KeyD
+frames 50
+save c-1
+frames 50
+save c-2
+release KeyD
+hold KeyA
+frames 35
+release KeyA
+save c-3
+hold KeyD
+frames 40
+save c-4
+release KeyD
+repeat 1500 until Play again
+hold KeyD
+frames 10
+release KeyD
+frames 10
+hold KeyA
+frames 10
+release KeyA
+frames 12
+end
+save c-end
+click =Leave to title
+until 300 Steer, gather light
+click =Play
+until 120 =Duel
+click =Duel
+until 60 Player 1: A / D and W
+save u-brief
+hold KeyA
+hold KeyJ
+frames 120
+save u-1
+release KeyA
+release KeyJ
+repeat 2400 until Play again
+key KeyA 6
+frames 20
+key KeyL 6
+frames 20
+end
+save u-end

@@ -1,0 +1,102 @@
+# viewport 1440x900@1
+ready
+until 600 Steer, gather light
+save a-title
+click =Play
+until 120 =Practice
+click =Practice
+until 60 Room — how crowded the ring is
+save a-menu
+click =○ Crowded room · 9 rivals
+until 20 ● Crowded room · 9 rivals
+click Fierce —
+until 120 · length
+repeat 300 until Play again
+hold KeyD
+frames 30
+release KeyD
+hold KeyA
+frames 30
+release KeyA
+end
+save a-play
+hold Space
+frames 40
+release Space
+save a-boost
+repeat 2400 until Play again
+key KeyD 8
+frames 20
+key KeyA 8
+frames 20
+end
+save a-end
+click =Leave to title
+until 300 Steer, gather light
+click =Challenge
+until 240 Coil Clash
+click =Coil Clash
+until 60 Loop your body around a smaller rival to coil it.
+save b-brief
+hold KeyD
+frames 200
+save b-1
+frames 300
+release KeyD
+save b-2
+repeat 1500 until Play again
+key KeyD 8
+frames 20
+key KeyA 8
+frames 20
+end
+save b-end
+click =Leave to title
+until 300 Steer, gather light
+click =Challenge
+until 240 Warden Ring
+click =Warden Ring
+until 60 Loop your body around the Warden to topple it.
+hold KeyD
+frames 250
+save w-1
+frames 350
+release KeyD
+repeat 1500 until Play again
+key KeyA 8
+frames 20
+key KeyD 8
+frames 20
+end
+save w-end
+click =Leave to title
+until 300 Steer, gather light
+click =Play
+until 120 =Duel
+click =Duel
+until 60 Player 1: A / D and W
+hold KeyA
+hold KeyJ
+frames 200
+release KeyA
+release KeyJ
+repeat 2400 until Play again
+key KeyA 6
+frames 20
+key KeyL 6
+frames 20
+end
+save u-end
+click =Leave to title
+until 300 Steer, gather light
+click =Daily Challenge
+until 300 Play the daily challenge
+click Play the daily challenge
+until 120 · length
+repeat 1500 until Play again
+key KeyD 6
+frames 25
+key KeyA 6
+frames 25
+end
+save d-end

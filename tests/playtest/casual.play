@@ -1,0 +1,35 @@
+# viewport 1280x720@1
+ready
+until 600 Steer, gather light
+save a-title
+click =Journey
+until 300 First Sprouts
+save b-journey
+click 1. First Light
+until 300 · length
+save c-start
+drag 640 360 900 300 30
+save d-1
+drag 900 300 500 500 40
+save e-2
+hold Space
+frames 40
+release Space
+save f-3
+drag 500 500 700 200 40
+frames 60
+save g-4
+repeat 1500 until Play again
+  drag 300 300 1000 400 40
+  drag 1000 400 640 600 40
+  drag 640 600 300 200 40
+end
+save h-end
+click =Play again
+until 300 · length
+save i-retry
+repeat 3000 until Play again
+  drag 300 300 1000 400 40
+  drag 1000 400 640 600 40
+end
+save j-end2
