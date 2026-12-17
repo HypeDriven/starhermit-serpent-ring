@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const persona = process.argv[2];
 if (!persona || !/^[a-z0-9-]+$/.test(persona)) { console.error('usage: node tools/playtest-native.mjs <persona>'); process.exit(2); }
-const fallback = join(homedir(), 'sh/runtime/1.62.0/starhermit-1.62.0-linux-x86_64/starhermit');
+const fallback = join(homedir(), 'sh/runtime/1.71.0/starhermit-1.71.0-linux-x86_64/starhermit');
 const exe = process.env.STARHERMIT || (existsSync(fallback) ? fallback : null);
 if (!exe) { console.error('no StarHermit runtime found'); process.exit(2); }
 const out = join(root, 'out', 'playtest', persona);

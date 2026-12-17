@@ -2,7 +2,7 @@
 
 **Status:** running specification of the shipped game (present tense).
 **Genre:** realtime growth arena, solo against bot rivals
-**Platform:** a StarHermit engine script game (engine 1.62.0, `engine.minor=62`): played natively by the StarHermit client and in browsers by the engine's web runtime (`index.html` is the engine's loader)
+**Platform:** a StarHermit engine script game (engine 1.71.0, `engine.minor=70`): played natively by the StarHermit client and in browsers by the engine's web runtime (`index.html` is the engine's loader)
 **Rendering:** a 2D ring drawn with `starhermit:draw` over a baked `starhermit:canvas` backdrop; menus and HUD on `starhermit:ui`
 
 ## 1. Product vision
@@ -179,9 +179,9 @@ The string tables include complete regional variants for `fr-BE`, `de-BE`, `en-S
 
 <!-- regional-localization:end -->
 
-## Engine 1.62.0
+## Engine 1.71.0
 
-Browser play uses the StarHermit 1.62.0 web runtime on WebGPU, or WebGL 2 where WebGPU is missing. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
+Browser play uses the StarHermit 1.71.0 web runtime on WebGPU, or WebGL 2 where WebGPU is missing. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
 
 The help screen replays through retained native UI while its contents, options, layout and key bindings are unchanged.
 
@@ -189,7 +189,7 @@ Browser rendering uses the engine's asynchronous pipeline creation so newly enco
 
 On engine 1.53.0 and later, browser play through WebGL 2 compiles a frame's shader programs together and holds that frame until they are linked, blends skinned meshes in one pass, reuses the window pass's depth, and uses a hardware WebGL 2 context when WebGPU's adapter is software.
 
-Host API minor 62 gives the runtime's Options panel Auto and Custom graphics. Browser Auto uses GPU frame timings when WebGPU exposes timestamp queries, and it keeps the current resolution if lowering it fails to improve frame pacing.
+Host API minor 70 gives the runtime's Options panel Auto and Custom graphics. Browser Auto uses GPU frame timings when WebGPU exposes timestamp queries, and it keeps the current resolution if lowering it fails to improve frame pacing.
 
 ## Gentle starts and danger cues
 
