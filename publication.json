@@ -12,7 +12,7 @@
     "metadataSource": "starhermit.txt",
     "createdAt": "2026-09-01T07:01:06.972696+00:00",
     "coverArtSource": "manifest",
-    "coverArtUpdatedAt": "2026-12-16T17:53:03.737514+00:00",
+    "coverArtUpdatedAt": "2026-12-17T10:19:02.673989+00:00",
     "submittedByUserId": "2712e04e-461b-4d23-81ae-e40b429128a8",
     "submittedByUsername": "starhermit",
     "hosting": {
@@ -22,9 +22,9 @@
       "pinnedCommitSha": null,
       "deployedCommitSha": null,
       "deployError": null,
-      "deployedAt": "2026-12-16T17:53:03.724439+00:00",
+      "deployedAt": "2026-12-17T10:19:02.662387+00:00",
       "externalLaunchUrl": null,
-      "engineVersion": "1.57.0",
+      "engineVersion": "1.62.0",
       "deployWarning": null
     },
     "description": "Guide a luminous serpent, collect motes to grow, and use bursts of speed while avoiding other serpents' bodies.",
@@ -36,10 +36,10 @@
     "links": [],
     "isDisabled": false
   },
-  "publishedAt": "2026-12-16T17:53:03.874Z",
-  "sourceCommit": "b1e0c5184455457905d1330b9d445d884be75cb3",
-  "bytesReceived": 2070111,
-  "archiveSha256": "630fce721538024c6f2cb33acf1b69c0cea1d1ec96cb2394fb612d5db1602947",
+  "publishedAt": "2026-12-17T10:19:02.790Z",
+  "sourceCommit": "efcddb0f7372b9e1b405f44858a715376d127548",
+  "bytesReceived": 2070129,
+  "archiveSha256": "a7126c5717b50e25c22d9e17bfac2493000442434ee77332bfd7257c1ba54cbc",
   "indexSha256": "01a6d1e46f7be4c68abc53d62ff3f6baba4581ecef3c1a132e5111d938dbcccf",
   "result": {
     "staged": false,
@@ -48,10 +48,10 @@
     "clientPublished": true,
     "serverImageLoaded": false,
     "imageDigest": null,
-    "bytesReceived": 2070111,
+    "bytesReceived": 2070129,
     "mode": "replace",
     "filesRemoved": 0,
-    "engineVersion": "1.57.0",
+    "engineVersion": "1.62.0",
     "deployWarning": null
   },
   "liveVerification": {
