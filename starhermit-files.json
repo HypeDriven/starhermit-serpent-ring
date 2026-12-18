@@ -119,7 +119,7 @@
     "cover.jpg": {"sha256": "c3024a9c0b4abfc2bcbd52175089e20b5422edecac1b5ae775722be0fb5ce307", "size": 304209},
     "favicon.png": {"sha256": "b240874856ce80168aa53f327c5dbed4ab144636e1ac896d61c7fa2bb2d4cafd", "size": 158612},
     "favicon.png.ktx2": {"sha256": "b4f761079eb28348683384401aa90a54c190b190e16394a84ed5e6c69eeaee52", "size": 87776},
-    "index.html": {"sha256": "f21adc9c0daff22d0e6d69d76a1b7ea3bb7a12fe5c07dcb0055268cb1ca271df", "size": 1783},
+    "index.html": {"sha256": "8dae030976202f65d987c4f6edf2f1b0bf5f07ced9a6812a1be0dabcac6980d4", "size": 1783},
     "js/content.js": {"sha256": "7e79de79d08f98e3d95470dc3e7cf0c1680d819f3f3561beda481aed64eff792", "size": 38914},
     "js/friend-challenge.js": {"sha256": "85385c44e2d71e67916be283e6c22531d792562801a696ea9d8b605f92c0b5db", "size": 1126},
     "js/look.js": {"sha256": "ea378591abf47bcb4043d90ffb9b5c0658e4a455047dc4bad2b49796fab7e4b4", "size": 3668},
@@ -154,7 +154,7 @@
     "sfx/eat-pluck.opus": {"sha256": "6046f4125f31e06e08d26fb0055251222bf851b03fcd9f27fa73001b59139ed4", "size": 16397},
     "sfx/eat-spark.opus": {"sha256": "f4e5fea98ad8022e29da663905b42c682de636f90ab39ba1126de46d60a5ece9", "size": 18759},
     "sfx/manifest.txt": {"sha256": "411ca8f74a167416427f42f5491e1c9d750f5d42fdc823eaffc93b6b3ee934ab", "size": 1973},
-    "starhermit.txt": {"sha256": "f4ade88ecff97653f8a0a28e343b1ec796a059b1bf15041612ed7872445ce5cf", "size": 1852}
+    "starhermit.txt": {"sha256": "50c92474753b585e742890b61b12e581f14eb5556b7bea19d80f82a365f53b43", "size": 1852}
   },
   "excluded": ["LICENSE.md", "assets/localization/common.json", "assets/strings.json", "coverart.png", "knownissues.md", "node_modules/", "out/", "package-lock.json", "package.json", "publication.json", "sfx/manifest.json", "sfx/manifest.md", "spec.md", "tests/", "todo.md", "tools/", "tsconfig.json"],
   "format": 1
